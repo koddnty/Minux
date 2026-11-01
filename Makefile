@@ -71,6 +71,11 @@ KERNEL_INC  := $(sort $(addsuffix /,$(shell find code/kernel -type d)))
 # （内核是 freestanding，没有 glibc，memset/memcpy 这些得自己链进来）
 KERNEL_SUPPORT_C := code/tools/cstring.c
 
+# 用户应用: 斐波那契程序, 由 /apps/fibonacci 加载
+USER_APP_BIN := $(BIN)/user/fibonacci.bin
+USER_APP_CFLAGS := -m32 -ffreestanding -fno-pie -fno-stack-protector -fno-builtin \
+                   -fno-asynchronous-unwind-tables -O2 -I code
+
 KERNEL_OBJS := $(patsubst code/kernel/%.asm,$(BIN)/kernel/%.asm.o,$(KERNEL_ASM)) \
                $(patsubst code/minFs/%.asm,$(BIN)/kernel/minFs/%.asm.o,$(KERNEL_FS_ASM)) \
                $(patsubst code/kernel/%.c,$(BIN)/kernel/%.c.o,$(KERNEL_C)) \
@@ -87,10 +92,10 @@ HOST_SUPPORT := host/fsSys.c host/copyFs.c host/test_build.c
 HOST_SRCS  := $(filter-out $(HOST_SUPPORT),$(wildcard host/*.c))
 HOST_TOOLS := $(patsubst host/%.c,$(BIN)/%,$(HOST_SRCS))
 
-.PHONY: all build run debug tools fs check clean help kernel-src check-image test-progs test
+.PHONY: all build run debug tools fs check clean help kernel-src check-image test-progs test user-apps
 
 # 默认目标：只编译，不动磁盘（所以你别怕 make 一下就把盘里的文件冲了）
-all: $(BIN)/MBR.bin $(BIN)/loader.bin $(BIN)/kernel.bin $(HOST_TOOLS) test-progs
+all: $(BIN)/MBR.bin $(BIN)/loader.bin $(BIN)/kernel.bin $(HOST_TOOLS) test-progs user-apps
 
 # ---------------------------------------------------------------------------
 # 测试程序（test/ 有自己的 Makefile，产物 test/bin/<名字>.bin 是【裸二进制】）
@@ -100,6 +105,22 @@ test-progs:
 	@$(MAKE) --no-print-directory -C test
 
 test: test-progs
+
+# ---------------------------------------------------------------------------
+# 用户应用: code/user/apps/*.c + 公共入口 + 用户库 -> 裸二进制
+# ---------------------------------------------------------------------------
+user-apps: $(USER_APP_BIN)
+
+$(USER_APP_BIN): code/user/apps/fibonacci.c code/user/apps/start.asm \
+                 code/user/apps/user.ld code/user/lib/stdio.c | $(BIN)
+	@mkdir -p $(BIN)/user
+	$(NASM) -f elf32 code/user/apps/start.asm -o $(BIN)/user/start.o
+	$(CC) $(USER_APP_CFLAGS) -c code/user/apps/fibonacci.c -o $(BIN)/user/fibonacci.o
+	$(CC) $(USER_APP_CFLAGS) -c code/user/lib/stdio.c -o $(BIN)/user/stdio.o
+	ld -m elf_i386 -T code/user/apps/user.ld -o $(BIN)/user/fibonacci.elf \
+	    $(BIN)/user/start.o $(BIN)/user/fibonacci.o $(BIN)/user/stdio.o
+	objcopy -O binary $(BIN)/user/fibonacci.elf $@
+	@echo "  用户应用 $@: $$(stat -c %s $@) 字节"
 
 # ---------------------------------------------------------------------------
 # 引导链
@@ -222,7 +243,7 @@ debug: check-image
 clean:
 	rm -f $(BIN)/MBR.bin $(BIN)/loader.bin $(BIN)/loader.o $(BIN)/loader.elf \
 	      $(BIN)/kernel.bin $(BIN)/kernel.elf $(HOST_TOOLS) qemu.log
-	rm -rf $(BIN)/kernel
+	rm -rf $(BIN)/kernel $(BIN)/user
 	@$(MAKE) --no-print-directory -C test clean
 
 # ---------------------------------------------------------------------------

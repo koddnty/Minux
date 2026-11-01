@@ -84,6 +84,12 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    printf("copy user apps...\n");
+    if (miAppsBuildInstall() != 0) {
+        miDiskClose();
+        return 1;
+    }
+
     listRoot();
 
     miDiskClose();

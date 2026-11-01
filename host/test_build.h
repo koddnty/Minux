@@ -13,3 +13,6 @@
  * 成功 0；失败 -1（建目录失败 / 测试程序文件不存在 / 写扇区失败）。
  */
 int miTestBuildInstall(void);
+
+/* 把用户应用装进 /apps/ */
+int miAppsBuildInstall(void);

@@ -17,6 +17,8 @@
  */
 #define MI_TEST_DIR_SECTOR  64u
 #define MI_TEST_DATA_SECTOR 65u
+#define MI_APPS_DIR_SECTOR  90u
+#define MI_APPS_DATA_SECTOR 91u
 
 /* 一个测试程序：宿主机上的裸二进制 + 它在 minux 里的名字 */
 struct MiTestProgram {
@@ -81,6 +83,32 @@ int miTestBuildInstall(void) {
 
         sector += sectors;
     }
+
+    return 0;
+}
+
+/* 把用户应用装进 /apps/。当前只有 fibonacci。 */
+int miAppsBuildInstall(void) {
+    if (miCoreMakeDir("/", "apps", MI_APPS_DIR_SECTOR) != 0) {
+        printf("创建 /apps 失败\n");
+        return -1;
+    }
+
+    const char* local = "bin/user/fibonacci.bin";
+    uint32_t sectors = miTestFileSectors(local);
+
+    if (sectors == 0) {
+        printf("读不到 %s —— 先编用户应用: make user-apps\n", local);
+        return -1;
+    }
+
+    if (miCopyFile(local, "/apps", MI_APPS_DATA_SECTOR, "fibonacci") != 0) {
+        printf("装入 /apps/fibonacci 失败\n");
+        return -1;
+    }
+
+    printf("  /apps/%-12s <- %-24s %u 扇区 @%u\n",
+           "fibonacci", local, sectors, MI_APPS_DATA_SECTOR);
 
     return 0;
 }

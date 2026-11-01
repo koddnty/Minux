@@ -4,8 +4,8 @@
  * 内核侧由 ksyscall.asm 的 syscall_table[1] -> kernel_write_entry -> kernel_write() 处理。
  */
 #include "kernel/base.h"
-#include "kernel/syscall/syscall.h"
-#include "kernel/syscall/threads.h"
+#include "user/lib/stdio.h"
+#include "user/lib/threads.h"
 
 void mi_int_to_string(int num, char* str)
 {
@@ -46,14 +46,16 @@ int main(void) {
     write(pid_s);
     write("\n");
 
-    pid_t pid = fork();
-    if (pid != 0) {
-        // 当前进程
-        write("curr process is old process\n");
-    }
-    else {
-        // 新进程
-        write("curr process is new process\n");
-    }
+    exec("/apps/fibonacci");        // 运行斐波那契数列程序
+
+    // pid_t pid = fork();
+    // if (pid != 0) {
+    //     // 当前进程
+    //     write("curr process is old process\n");
+    // }
+    // else {
+    //     // 新进程
+    //     write("curr process is new process\n");
+    // }
     return 0;
 }
