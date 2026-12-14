@@ -1,8 +1,4 @@
-/* hellominux 的测试逻辑: 调 write 系统调用。
- *
- * write() 的实现在 code/kernel/syscall/syscall.c（用户侧运行时, test/Makefile 会把它一起链进来）,
- * 内核侧由 ksyscall.asm 的 syscall_table[1] -> kernel_write_entry -> kernel_write() 处理。
- */
+/* hellominux 的测试逻辑: 通过 stdout 调用 write 系统调用。 */
 #include "kernel/base.h"
 #include "user/lib/stdio.h"
 #include "user/lib/threads.h"
@@ -37,14 +33,14 @@ void mi_int_to_string(int num, char* str)
 
 
 int main(void) {
-    write("hello minux\n");
-    write("ok, i know\n");
+    puts("hello minux\n");
+    puts("ok, i know\n");
     pid_t old_pid = get_pid();
-    write("i will fork a new process, curr pid=");
+    puts("i will fork a new process, curr pid=");
     char pid_s[16] = "\0";
     mi_int_to_string(old_pid, pid_s);
-    write(pid_s);
-    write("\n");
+    puts(pid_s);
+    puts("\n");
 
     exec("/apps/fibonacci");        // 运行斐波那契数列程序
 

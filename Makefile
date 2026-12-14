@@ -1,18 +1,22 @@
-# Minux 构建入口：具体规则按模块放在 mk/ 目录。
-# 常用目标：make、make build、make fs、make run、make clean。
+# 兼容旧习惯，实际构建规则统一由 CMake 管理。
 .DEFAULT_GOAL := all
 
-include mk/config.mk
-include mk/boot.mk
-include mk/kernel.mk
-include mk/user.mk
-include mk/test.mk
-include mk/tools.mk
-include mk/fs.mk
-include mk/image.mk
+.PHONY: all build fs clean help
 
-.PHONY: all build run debug tools fs fs-staging check-image clean help \
-        kernel-src test-progs test user-apps
+all:
+	cmake -S . -B build
+	cmake --build build -j
 
-all: $(BIN)/MBR.bin $(BIN)/loader.bin $(BIN)/kernel.bin \
-     $(HOST_TOOLS) test-progs user-apps
+build:
+	cmake -S . -B build
+	cmake --build build --target build -j
+
+fs:
+	cmake -S . -B build
+	cmake --build build --target fs -j
+
+clean:
+	cmake --build build --target clean
+
+help:
+	cmake --build build --target minux-help

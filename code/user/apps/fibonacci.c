@@ -37,14 +37,14 @@ int main() {
     int a = 1;
     int b = 1;
     char buffer[16] = "\0";
-    write("current task: fibonacci num generator\n");
-    write("1 1 ");
+    puts("current task: fibonacci num generator\n");
+    puts("1 1 ");
     for (int i = 0; i < 1000; i++) {
         int temp = a + b;
         a = b;
         b = temp;
         mi_int_to_string(temp, buffer);
-        write(buffer);
-        write(" ");
+        puts(buffer);
+        puts(" ");
     }
 }

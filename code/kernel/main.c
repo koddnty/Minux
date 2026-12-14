@@ -7,10 +7,14 @@
 #include "memory/kmemory.h"
 #include "proc/kfork.h"
 #include "minFs/fsTree.h"
-
+#include "io/io.h"
 
 
 int kernel_main(void) {
+    if (miIoInitialize() != 0) {
+        while (1);
+    }
+
     kVagprintf("success: init gdt\n");
     kVagprintf("success: init tss\n");
     miCoreMemoryInit();     // 初始化物理内存位图

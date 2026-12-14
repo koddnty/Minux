@@ -1,28 +1,21 @@
 cmake_minimum_required(VERSION 3.20)
-project(minux C CXX ASM)
+project(minux C CXX ASM_NASM)
 
-# 头文件搜索根目录
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/code)
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/host)
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/code/minFs)
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/code/tools)
+# 这些选项只描述语言标准；内核的 freestanding 参数在 Kernel.cmake 中配置。
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_ASM_NASM_OBJECT_FORMAT elf32)
 
-# 只为索引，不真正编译
-add_executable(minux_index
-    code/minFs/fsBlock.c
-    code/minFs/fsMeta.c
-    code/minFs/fsInode.c
-    code/minFs/fsDirectory.c
-    code/minFs/fsTree.c
-    code/tools/cstring.c
-    code/kernel/syscall/kprintf.c
-    code/kernel/main.c
-    code/kernel/memory/kmemory.c
-    host/fsSys.c
-    host/copyFs.c
-    host/mkfs.c
-    host/fsinstall.c
-    test/print.c
-        code/kernel/proc/kfork.c
-        test/hellominux.c
-)
+# 每个模块负责一种产物，按依赖顺序加载即可。
+include("${CMAKE_SOURCE_DIR}/cmake/MinuxConfig.cmake")
+include("${CMAKE_SOURCE_DIR}/cmake/Kernel.cmake")
+include("${CMAKE_SOURCE_DIR}/cmake/Boot.cmake")
+include("${CMAKE_SOURCE_DIR}/cmake/HostTools.cmake")
+include("${CMAKE_SOURCE_DIR}/cmake/User.cmake")
+include("${CMAKE_SOURCE_DIR}/cmake/Test.cmake")
+include("${CMAKE_SOURCE_DIR}/cmake/FileSystem.cmake")
+include("${CMAKE_SOURCE_DIR}/cmake/Help.cmake")
+
+# 默认目标只编译程序，不自动覆盖用户指定的磁盘镜像。
+add_custom_target(minux_default ALL DEPENDS mbr loader kernel tools test-progs user-apps)

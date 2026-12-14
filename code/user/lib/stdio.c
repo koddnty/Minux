@@ -1,14 +1,28 @@
 #include "stdio.h"
 
+int write(int fd, const void* buffer, unsigned int size) {
+    int result;
 
-// 打印
-void write(const char* str) {
     asm volatile(
-        "mov $1, %%eax\n"
-        "mov %0, %%ebx\n"
-        "int $0x80\n"
-        :
-        : "r"(str)
-        : "eax", "ebx"
+        "int $0x80"
+        : "=a"(result)
+        : "a"(1), "b"(fd), "c"(buffer), "d"(size)
+        : "memory"
     );
+
+    return result;
+}
+
+int puts(const char* str) {
+    unsigned int size = 0;
+
+    if (str == 0) {
+        return -1;
+    }
+
+    while (str[size] != '\0') {
+        size++;
+    }
+
+    return write(1, str, size);
 }

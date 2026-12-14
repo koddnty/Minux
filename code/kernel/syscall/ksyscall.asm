@@ -60,10 +60,13 @@ syscall_return:
 ; 系统调用入口汇编 ----------------------------------------
 ; kernel_write 系统调用
 kernel_write_entry:
-    push ebx
-    call kernel_write
-    add esp, 4
-    jmp syscall_return
+	push edx
+	push ecx
+	push ebx
+	call kernel_write
+	add esp, 12
+	mov [esp + 28], eax
+	jmp syscall_return
 
 
 ; 系统调用表 ----------------------------------------

@@ -43,10 +43,10 @@ void miCorePageFaultHandler(uint32_t fault_addr);
 
 // C kernel 系统调用
 // 虚拟-物理地址映射建立
-void miCorePageMap(uint32_t directory, uint32_t virtual, uint32_t physical, uint32_t flags);
+void miCorePageMap(uint32_t directory, uint32_t virtual_addr, uint32_t physical, uint32_t flags);
 
 // 虚拟-物理地址映射删除
-void miCorePageMapErase(uint32_t directory, uint32_t virtual);
+void miCorePageMapErase(uint32_t directory, uint32_t virtual_addr);
 
 // 初始化页表专区: 所有页表都经 PAGE_TABLE_WINDOW_BEGIN 起的虚拟区读写, 不把物理地址当指针
 int miCorePageArenaInit();
@@ -66,4 +66,3 @@ phys_addr_type miCoreCreateTopPageDirectory();
 // 查询顶级页表在 900MB-1GB 专区里的虚拟别名, 0 表示不是本内核创建的页目录
 // 只映射一级页目录; 二级页表仍然在 miCorePageMap 里按需分配和映射
 addr_type miCoreGetPageDirectoryVirt(phys_addr_type pd_phys);
-

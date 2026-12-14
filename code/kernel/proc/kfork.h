@@ -44,7 +44,12 @@ typedef struct ProcessControlBlock {
     phys_addr_type phys_page_directory;           // 顶级页表指针（物理地址）
     addr_type page_directory;           // 顶级页表指针（虚拟地址）
     addr_type kernel_esp;               // 切走时保存的内核栈 ESP, 0 表示还没有上下文
+    void* file_table;                   // 进程文件描述符表，由 C++ I/O 层管理
 } ProcessControlBlock;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 
 extern void mi_core_switch_process_to(
@@ -90,3 +95,7 @@ void miCoreProgramLoader(const char* path);
 
 // 程序退出
 void exit(int status);
+
+#ifdef __cplusplus
+}
+#endif

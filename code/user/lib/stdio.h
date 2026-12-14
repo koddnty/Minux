@@ -1,3 +1,4 @@
 #pragma once
 
-void write(const char* str);
+int write(int fd, const void* buffer, unsigned int size);
+int puts(const char* str);

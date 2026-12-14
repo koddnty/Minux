@@ -3,7 +3,7 @@
 #include "kernel/memory/kmemory.h"
 #include "kernel/memory/kmemory_internal.h"
 #include "kernel/memory/kalloc.h"
-
+#include "kernel/io/io.h"
 
 static char program_buffer[MI_CORE_PAGE_SIZE];
 static char exec_path_buffer[64];
@@ -79,6 +79,13 @@ static pid_t miCoreCreateProcessRaw(void) {
         pcb->pmpa.end_of_core_stack = (addr_type)kernel_stack;
         pcb->pmpa.begin_of_core_stack =
             (addr_type)kernel_stack + CORE_STACK_SIZE;
+
+        if (miCoreInitializeFileTable(pid, &pcb->file_table) != 0) {
+            miCoreKernelFreePage(kernel_stack);
+            miCoreDestroyTopPageDirectory(pd_phys);
+            memset(pcb, 0, sizeof(*pcb));
+            return -1;
+        }
 
         process_used[pid] = 1;
         return pid;
@@ -172,6 +179,11 @@ pid_t miCoreFork(uint32_t* parent_frame) {
     }
 
     ProcessControlBlock* child = &process_pcb[child_pid];
+
+    if (miCoreCloneFileTable(parent->file_table, child->file_table) != 0) {
+        miCoreCleanProcess(child_pid);
+        return -1;
+    }
 
     if (miCoreCopyUserAddressSpace(parent, child) != 0) {
         miCoreCleanProcess(child_pid);
@@ -329,6 +341,8 @@ int miCoreCleanProcess(pid_t pid) {
     if (miCoreDestroyTopPageDirectory(pcb->phys_page_directory) != 0) {
         return -1;
     }
+
+    miCoreReleaseFileTable(pcb->file_table);
 
     // 内核栈还给内核堆
     miCoreKernelFreePage((void*)pcb->pmpa.end_of_core_stack);

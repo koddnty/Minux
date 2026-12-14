@@ -6,3 +6,5 @@
 bin
 test/bin
 bin
+build
+cmake-build-*

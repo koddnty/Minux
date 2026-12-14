@@ -297,7 +297,7 @@ void miCorePageFaultHandler(uint32_t fault_addr) {
 }
 
 // 建立虚拟地址到物理地址的映射
-void miCorePageMap(const uint32_t directory, uint32_t const virtual, uint32_t const physical, uint32_t const flags) {
+void miCorePageMap(const uint32_t directory, uint32_t const virtual_addr, uint32_t const physical, uint32_t const flags) {
     // 把物理页目录/虚拟别名统一解析成可访问的页目录指针和槽位表行
     uint32_t* page_directory;
     int row = miCorePageDirectoryRow(directory, &page_directory);
@@ -306,11 +306,11 @@ void miCorePageMap(const uint32_t directory, uint32_t const virtual, uint32_t co
         return;
     }
 
-    uint32_t directory_index = virtual >> 22;
-    uint32_t table_index = (virtual >> 12) & 0x3FF;
+    uint32_t directory_index = virtual_addr >> 22;
+    uint32_t table_index = (virtual_addr >> 12) & 0x3FF;
 
     // 专区自己那段地址由专区管, 不接受普通映射(否则会写坏页表)
-    if (virtual >= PAGE_TABLE_WINDOW_BEGIN && virtual < PAGE_TABLE_WINDOW_END) {
+    if (virtual_addr >= PAGE_TABLE_WINDOW_BEGIN && virtual_addr < PAGE_TABLE_WINDOW_END) {
         return;
     }
 
@@ -338,7 +338,7 @@ void miCorePageMap(const uint32_t directory, uint32_t const virtual, uint32_t co
 
         page_directory[directory_index] = table | PAGE_PRESENT | PAGE_WRITE | (flags & PAGE_USER);
         mi_core_table_slot[row][directory_index] = (uint16_t)slot;
-        miCoreInvalidatePage(virtual);
+        miCoreInvalidatePage(virtual_addr);
     } else {
         // PageTable 已经存在, 经专区取出它
         // repair: 页表已存在时也要把 PDE 的 U 位补上 —— ring3 能不能访问由 PDE 和 PTE
@@ -352,14 +352,14 @@ void miCorePageMap(const uint32_t directory, uint32_t const virtual, uint32_t co
 
     // 根据 PTE 索引写入物理页地址和页属性，完成映射
     page_table[table_index] = (physical & 0xFFFFF000) | flags;
-    miCoreInvalidatePage(virtual);
+    miCoreInvalidatePage(virtual_addr);
 }
 
 
 // 删除虚拟地址到物理地址的映射
-void miCorePageMapErase(uint32_t directory, uint32_t virtual) {
+void miCorePageMapErase(uint32_t directory, uint32_t virtual_addr) {
     // 专区那段地址不参与普通映射删除
-    if (virtual >= PAGE_TABLE_WINDOW_BEGIN && virtual < PAGE_TABLE_WINDOW_END) {
+    if (virtual_addr >= PAGE_TABLE_WINDOW_BEGIN && virtual_addr < PAGE_TABLE_WINDOW_END) {
         return;
     }
 
@@ -370,8 +370,8 @@ void miCorePageMapErase(uint32_t directory, uint32_t virtual) {
         return;
     }
 
-    uint32_t directory_index = virtual >> 22;
-    uint32_t table_index = (virtual >> 12) & 0x3FF;
+    uint32_t directory_index = virtual_addr >> 22;
+    uint32_t table_index = (virtual_addr >> 12) & 0x3FF;
 
     // 如果对应的 PageTable 不存在，则没有需要删除的映射
     if ((page_directory[directory_index] & PAGE_PRESENT) == 0) {
@@ -384,7 +384,7 @@ void miCorePageMapErase(uint32_t directory, uint32_t virtual) {
                     mi_core_table_slot[row][directory_index] * PAGE_SIZE);
 
     page_table[table_index] = 0;
-    miCoreInvalidatePage(virtual);
+    miCoreInvalidatePage(virtual_addr);
 }
 
 
