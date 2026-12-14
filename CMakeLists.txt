@@ -20,7 +20,8 @@ add_executable(minux_index
     code/kernel/memory/kmemory.c
     host/fsSys.c
     host/copyFs.c
-    host/build.c
+    host/mkfs.c
+    host/fsinstall.c
     test/print.c
         code/kernel/proc/kfork.c
         test/hellominux.c

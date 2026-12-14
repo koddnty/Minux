@@ -1,0 +1,4 @@
+# 这些文件由 Makefile 从构建产物自动更新。
+/root/kernel/kernel
+/test/hellominux
+/apps/fibonacci
