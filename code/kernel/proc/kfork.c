@@ -12,6 +12,7 @@ static uint8_t process_used[MAX_PROCESS_COUNT];            // 该 pid 是否已�
 static pid_t curr_process = -1;                            // 当前进程pid
 
 static void miCoreProcessBootstrap(void);
+static int miCoreLoadProgram(const char* path, uint32_t cr3);
 
 // 在新进程内核栈顶构造一份 switch_to 能恢复的初始上下文:
 // 第一次切到它时, ret 会跳到 miCoreProcessBootstrap
@@ -256,37 +257,26 @@ int miCoreSwitchProcess(pid_t pid) {
 }
 
 
-// 清理进程: 释放用户数据页、用户页表、页表和页目录槽位
-int miCoreCleanProcess(pid_t pid) {
-    if (pid < 0 || pid >= MAX_PROCESS_COUNT || !process_used[pid]) {
+// 释放一个地址空间的用户数据页和用户页表。
+// 调用方必须保证这个页目录当前没有被 CPU 使用，或者已经切到另一张页目录。
+static int miCoreReleaseUserAddressSpace(ProcessControlBlock* pcb) {
+    if (pcb == 0 || pcb->page_directory == 0) {
         return -1;
     }
 
-    // 当前正在用的页目录不能直接释放, 先切走
-    if (pid == curr_process) {
-        return -1;
-    }
-
-    ProcessControlBlock* pcb = &process_pcb[pid];
     addr_type pd_virt = pcb->page_directory;
+    uint32_t* page_directory = (uint32_t*)pd_virt;
 
-    if (pd_virt == 0 || pcb->phys_page_directory == miCoreGetCR3()) {
-        return -1;
-    }
-
-    // 先检查每个用户 PDE 都有可访问的页表槽位, 避免清到一半失败
+    // 先完整检查一遍，避免释放到一半才发现页表槽位损坏。
     for (uint32_t pde = 256; pde < 1024; pde++) {
-        uint32_t pde_val = ((uint32_t*)pd_virt)[pde];
-
-        if ((pde_val & PAGE_PRESENT) &&
+        if ((page_directory[pde] & PAGE_PRESENT) &&
             miCoreGetPageTableSlot(pd_virt, pde) == 0) {
             return -1;
         }
     }
 
-    // 释放用户页表里的数据页, 再释放页表本身
     for (uint32_t pde = 256; pde < 1024; pde++) {
-        uint32_t pde_val = ((uint32_t*)pd_virt)[pde];
+        uint32_t pde_val = page_directory[pde];
 
         if ((pde_val & PAGE_PRESENT) == 0) {
             continue;
@@ -308,7 +298,32 @@ int miCoreCleanProcess(pid_t pid) {
 
         miCoreReleasePageTableSlot(pd_virt, pde);
         miCoreMemoryFreePage(pt_phys);
-        ((uint32_t*)pd_virt)[pde] = 0;
+        page_directory[pde] = 0;
+    }
+
+    return 0;
+}
+
+// 清理进程: 释放用户数据页、用户页表、页表和页目录槽位
+int miCoreCleanProcess(pid_t pid) {
+    if (pid < 0 || pid >= MAX_PROCESS_COUNT || !process_used[pid]) {
+        return -1;
+    }
+
+    // 当前正在用的页目录不能直接释放, 先切走
+    if (pid == curr_process) {
+        return -1;
+    }
+
+    ProcessControlBlock* pcb = &process_pcb[pid];
+    addr_type pd_virt = pcb->page_directory;
+
+    if (pd_virt == 0 || pcb->phys_page_directory == miCoreGetCR3()) {
+        return -1;
+    }
+
+    if (miCoreReleaseUserAddressSpace(pcb) != 0) {
+        return -1;
     }
 
     if (miCoreDestroyTopPageDirectory(pcb->phys_page_directory) != 0) {
@@ -360,9 +375,61 @@ pid_t miCoreExec(const char* path) {
 
     exec_path_buffer[len] = '\0';
 
-    miCoreProgramLoader(exec_path_buffer);
+    ProcessControlBlock* current = miCoreCurrentProcess();
 
-    // 加载/进入失败才会走到这里
+    if (current == 0) {
+        return -1;
+    }
+
+    // 在新页目录中完成加载。这样加载失败时，当前进程仍保留原来的地址空间。
+    phys_addr_type old_pd_phys = current->phys_page_directory;
+    phys_addr_type new_pd_phys = miCoreCreateTopPageDirectory();
+
+    if (new_pd_phys == 0) {
+        return -1;
+    }
+
+    addr_type new_pd_virt = miCoreGetPageDirectoryVirt(new_pd_phys);
+    if (new_pd_virt == 0) {
+        miCoreDestroyTopPageDirectory(new_pd_phys);
+        return -1;
+    }
+
+    miCoreLoadCR3(new_pd_phys);
+
+    if (miCoreLoadProgram(exec_path_buffer, new_pd_phys) != 0) {
+        ProcessControlBlock temporary = {0};
+        temporary.phys_page_directory = new_pd_phys;
+        temporary.page_directory = new_pd_virt;
+        miCoreReleaseUserAddressSpace(&temporary);
+        miCoreLoadCR3(old_pd_phys);
+        miCoreDestroyTopPageDirectory(new_pd_phys);
+        return -1;
+    }
+
+    // 新程序已经完整加载，释放旧地址空间中的用户页和页表。
+    if (miCoreReleaseUserAddressSpace(current) != 0) {
+        ProcessControlBlock temporary = {0};
+        temporary.phys_page_directory = new_pd_phys;
+        temporary.page_directory = new_pd_virt;
+        miCoreReleaseUserAddressSpace(&temporary);
+        miCoreLoadCR3(old_pd_phys);
+        miCoreDestroyTopPageDirectory(new_pd_phys);
+        return -1;
+    }
+
+    current->phys_page_directory = new_pd_phys;
+    current->page_directory = new_pd_virt;
+    miCoreLoadCR3(new_pd_phys);
+
+    // 旧页目录已经不再使用，释放它本身及其页表窗口槽位。
+    if (miCoreDestroyTopPageDirectory(old_pd_phys) != 0) {
+        kVagprintf("warning: failed to release old page directory\n");
+    }
+
+    enter_user_mode(USER_CODE_VADDR, USER_STACK_TOP);
+
+    // iretd 不应返回；若异常返回，按 exec 失败处理。
     return -1;
 }
 
@@ -396,9 +463,9 @@ static void miCoreProcessBootstrap(void) {
 }
 
 
-// 程序加载：读取裸二进制文件，将其连续映射到用户空间 0x400000 开始的位置。
-void miCoreProgramLoader(const char* path) {
-    uint32_t cr3 = miCoreGetCR3();
+// 把程序加载到指定页目录，成功返回 0，失败返回 -1。
+// 调用方必须先切换到该页目录，因为加载过程会通过用户虚拟地址写入代码。
+static int miCoreLoadProgram(const char* path, uint32_t cr3) {
     uint32_t offset = 0;
 
     // 程序代码按照 4KB 页面逐页加载。
@@ -417,7 +484,7 @@ void miCoreProgramLoader(const char* path) {
                 path,
                 offset
             );
-            return;
+            return -1;
         }
 
         if (size == 0) {
@@ -433,7 +500,7 @@ void miCoreProgramLoader(const char* path) {
                 "program memory allocation failed: offset=%u\n",
                 offset
             );
-            return;
+            return -1;
         }
 
         // 当前页面必须具有用户权限，否则 Ring3 取指时会触发页错误。
@@ -467,7 +534,7 @@ void miCoreProgramLoader(const char* path) {
 
     if (offset == 0) {
         kVagprintf("program is empty: %s\n", path);
-        return;
+        return -1;
     }
 
     // 程序代码加载完成后，再单独建立用户栈。
@@ -476,7 +543,7 @@ void miCoreProgramLoader(const char* path) {
 
     if (stack_page == 0) {
         kVagprintf("cannot allocate user stack\n");
-        return;
+        return -1;
     }
 
     miCorePageMap(
@@ -494,12 +561,19 @@ void miCoreProgramLoader(const char* path) {
         USER_STACK_TOP
     );
 
-    // 构造 Ring3 初始执行现场。
+    return 0;
+}
+
+// 程序加载：读取裸二进制文件，将其连续映射到用户空间 0x40000000 开始的位置。
+void miCoreProgramLoader(const char* path) {
+    uint32_t cr3 = miCoreGetCR3();
+
+    if (miCoreLoadProgram(path, cr3) != 0) {
+        return;
+    }
+
     // 裸二进制从文件第 0 字节开始执行，因此入口地址固定为 USER_CODE_VADDR。
-    enter_user_mode(
-        USER_CODE_VADDR,
-        USER_STACK_TOP
-    );
+    enter_user_mode(USER_CODE_VADDR, USER_STACK_TOP);
 }
 
 

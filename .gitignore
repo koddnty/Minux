@@ -5,3 +5,4 @@
 *.so
 bin
 test/bin
+bin

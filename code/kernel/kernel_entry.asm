@@ -194,7 +194,7 @@ kernel_reload_cs:
     shr eax, 16
     mov word [IDT + 14 * 8 + 6], ax
 
-    ; repair: 0x80(系统调用)表项同理, 汇编期地址不固定, 运行时再回填
+    ; 0x80(系统调用)表项同理, 汇编期地址不固定, 运行时再回填
     mov eax, syscall_entry
     mov word [IDT + 0x80 * 8], ax
     shr eax, 16
@@ -226,7 +226,7 @@ enter_user_mode:
 
     push (SelectorUserData32 | 3)       ; SS     = 0x23
     push ecx                            ; ESP    = 用户栈
-    push 0x2                            ; EFLAGS = IF=0(还没装时钟中断门)
+    push 0x2                             ; EFLAGS = IF=0(还没初始化 PIC/PIT)
     push (SelectorUserCode32 | 3)       ; CS     = 0x1B
     push eax                            ; EIP    = 用户代码
     iretd
@@ -299,14 +299,14 @@ SelectorTSS             equ PM_DESC_TSS - PM_GDT
 ; IDT ----------------------------------------
 align 8
 IDT:
-    ; 缺页中断
     times 14 dq 0
+    ; 14 缺页中断
     dw 0                    ; offset 15:0  运行时回填
     dw SelectorKernelCode32
     db 0
     db 10001110b
     dw 0                    ; offset 31:16 运行时回填
-    times (0x80 - 15) dq 0  ; 15..127 号表项补零, 这样下面的 0x80 门正好落在第 128 项
+    times (0x80 - 15) dq 0  ; 15..127 号表项补零, 时钟中断尚未启用
 
     ; syscall
     dw 0                    ; offset 15:0  运行时回填
@@ -340,6 +340,7 @@ process_stack_bottom:
 process_stack_top:
 
 
+section .note.GNU-stack noalloc noexec nowrite progbits
 
 
 

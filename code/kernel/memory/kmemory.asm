@@ -23,3 +23,6 @@ miCoreInvalidatePage:
     mov eax, [esp + 4]
     invlpg [eax]
     ret
+
+
+section .note.GNU-stack noalloc noexec nowrite progbits

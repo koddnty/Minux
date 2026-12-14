@@ -12,6 +12,13 @@
 
 ENTRY(kernel_entry)
 
+/* 把只读/可执行代码和可写数据分成两个加载段，避免生成 RWX 段。 */
+PHDRS
+{
+    text PT_LOAD FLAGS(5); /* PF_R | PF_X */
+    data PT_LOAD FLAGS(6); /* PF_R | PF_W */
+}
+
 SECTIONS
 {
     . = 0x100000;      /* 必须和 loader.asm 的 KERNEL_BASE_ADDR 一致 */
@@ -20,21 +27,23 @@ SECTIONS
         *(.text.entry)   /* kernel_entry 必须放在 0x100000, loader 直接跳这里 */
         *(.text*)
         *(.code32*)      /* memory/kmemory.asm 用的是 [section .code32]，归到 .text 里 */
-    }
+    } :text
 
     .rodata : {
         *(.rodata*)
-    }
+    } :text
+
+    . = ALIGN(0x1000);
 
     .data : {
         *(.data*)
-    }
+    } :data
 
     __bss_start = .;
     .bss : {
         *(.bss*)
         *(COMMON)
-    }
+    } :data
     __bss_end = .;
 
     /DISCARD/ : {

@@ -223,8 +223,8 @@ int miCoreMakeDir(char* path, char* name, uint32_t sector) {
 }
 
 
-// repair: 加了 offset(从文件第几字节开始读); buffer_size 现在只表示"缓冲区能装多少",
-// repair: 不再是"入参容量/出参长度"的进出参, 实际读到多少字节由返回值给出。
+// 加了 offset(从文件第几字节开始读); buffer_size 现在只表示"缓冲区能装多少",
+// 不再是"入参容量/出参长度"的进出参, 实际读到多少字节由返回值给出。
 int miCoreReadFile(char* path, char* buffer, uint32_t offset, uint32_t buffer_size) {
     uint32_t selector = FS_ROOT_SECTOR;
     struct FsTreeNode node = {};

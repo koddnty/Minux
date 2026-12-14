@@ -28,3 +28,6 @@ _start:
 
 .hang:
     jmp .hang                       ; exit 不应该返回, 保险
+
+
+section .note.GNU-stack noalloc noexec nowrite progbits

@@ -112,3 +112,5 @@ syscall_exit:
     hlt
     jmp .exit
 
+
+section .note.GNU-stack noalloc noexec nowrite progbits

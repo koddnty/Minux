@@ -21,3 +21,6 @@ _start:
 
 .hang:
     jmp .hang
+
+
+section .note.GNU-stack noalloc noexec nowrite progbits

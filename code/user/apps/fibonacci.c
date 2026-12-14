@@ -40,12 +40,11 @@ int main() {
     write("current task: fibonacci num generator\n");
     write("1 1 ");
     for (int i = 0; i < 1000; i++) {
-        int temp = a +1;
+        int temp = a + b;
         a = b;
         b = temp;
         mi_int_to_string(temp, buffer);
         write(buffer);
         write(" ");
     }
-
 }

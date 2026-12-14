@@ -11,14 +11,13 @@
 #include "minFs/fsTree.h"
 
 /* 扇区分配（磁盘布局见顶层 Makefile）：
- *   MBR@0 | loader@3..18 | 内核@32..63(KERNEL_SECTORS=32) | 后面留给文件系统数据
- * 所以 /test 的目录节点从 64 起，测试程序数据从 65 起往后排。
- * 都压在 100（fshell 的 FIRST_FREE_SECTOR）之前，免得手动加文件时撞上。
+ *   MBR@0 | loader@3..18 | 内核@32..95(KERNEL_SECTORS=64) | 后面留给文件系统数据
+ * 所以 /test 的目录节点从 96 起，/apps 从 120 起。
  */
-#define MI_TEST_DIR_SECTOR  64u
-#define MI_TEST_DATA_SECTOR 65u
-#define MI_APPS_DIR_SECTOR  90u
-#define MI_APPS_DATA_SECTOR 91u
+#define MI_TEST_DIR_SECTOR  96u
+#define MI_TEST_DATA_SECTOR 97u
+#define MI_APPS_DIR_SECTOR  120u
+#define MI_APPS_DATA_SECTOR 121u
 
 /* 一个测试程序：宿主机上的裸二进制 + 它在 minux 里的名字 */
 struct MiTestProgram {

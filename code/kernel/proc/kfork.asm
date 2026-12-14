@@ -39,3 +39,6 @@ mi_core_switch_process_to:
 
     ; 返回目标进程之前保存的位置
     ret
+
+
+section .note.GNU-stack noalloc noexec nowrite progbits

@@ -13,7 +13,8 @@
  *
  *  扇区从哪来：没有空闲块表，所以每次都用「扫一遍整棵树」找出已被占用的最大扇区，
  *  再从它后面分配。这样不依赖工具上次运行的状态，随时手动增量更新都不会撞车。
- *  FIRST_FREE_SECTOR 是给引导链留的底：MBR@0、loader@3~18、内核@32~47。
+ *  FIRST_FREE_SECTOR 是给引导链和测试/应用数据留的底：MBR@0、loader@3~18、
+ *  内核@32~95、/test@96 起、/apps@120 起。
  * ===========================================================================*/
 #include "fsSys.h"
 #include "minFs/fsTree.h"
@@ -23,7 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define FIRST_FREE_SECTOR 100u
+#define FIRST_FREE_SECTOR 128u
 #define MAX_WALK_DEPTH    8u
 #define CAT_BUF_SIZE      (64u * 1024u)
 

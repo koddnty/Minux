@@ -181,3 +181,8 @@ miWriteSector:
     pop ebx
     pop ebp
     ret
+
+
+%ifndef MI_READSECTOR_NO_SECTION
+section .note.GNU-stack noalloc noexec nowrite progbits
+%endif
