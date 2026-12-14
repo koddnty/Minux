@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <errno.h>
+#include <sys/stat.h>
 
 static int g_disk_fd = -1;
 
@@ -25,6 +26,16 @@ void miDiskClose(void) {
         close(g_disk_fd);
         g_disk_fd = -1;
     }
+}
+
+int miDiskGetSize(uint64_t* bytes) {
+    struct stat info;
+
+    if (g_disk_fd == -1 || bytes == NULL || fstat(g_disk_fd, &info) != 0) {
+        return -1;
+    }
+    *bytes = (uint64_t)info.st_size;
+    return 0;
 }
 
 int miReadSector(uint32_t lba, void* buffer, uint32_t count) {
@@ -60,4 +71,3 @@ int miWriteSector(uint32_t lba, const void* buffer, uint32_t count) {
 
     return 0;
 }
-

@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include "memory/kmemory.h"
 #include "proc/kfork.h"
+#include "minFs/fsTree.h"
 
 
 
@@ -21,6 +22,12 @@ int kernel_main(void) {
         while (1);
     }
     kVagprintf("success: init page table arena\n");
+
+    if (miCoreMountFileSystem() != 0) {
+        kVagprintf("failed: mount file system\n");
+        while (1);
+    }
+    kVagprintf("success: mount file system\n");
 
     // 先建一个进程并切过去, 之后的用户缺页才有当前进程的栈/堆范围可查
     pid_t pid = miCoreCreateProcess();

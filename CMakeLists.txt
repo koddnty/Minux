@@ -9,6 +9,10 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/code/tools)
 
 # 只为索引，不真正编译
 add_executable(minux_index
+    code/minFs/fsBlock.c
+    code/minFs/fsMeta.c
+    code/minFs/fsInode.c
+    code/minFs/fsDirectory.c
     code/minFs/fsTree.c
     code/tools/cstring.c
     code/kernel/syscall/kprintf.c
@@ -21,4 +25,3 @@ add_executable(minux_index
         code/kernel/proc/kfork.c
         test/hellominux.c
 )
-

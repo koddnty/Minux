@@ -1,73 +1,66 @@
 #pragma once
+
 #include <stdint.h>
-#include <string.h>
-#include "readSector.h"
 
-#define FS_SECTOR_SIZE 512
-#define FS_MAX_CHILD 16
-#define FS_NAME_LEN 16
-#define FS_ROOT_SECTOR 1
-
+#include "fsDirectory.h"
 
 /**
- *  基础文件系统布局
- *
- *  一个目录 = 一个扇区（512B），内容布局：
- *    child_count(4B) | name[0]'\0' | begin[0](4B) | length[0](4B) | type[0](1B) | name[1]...
- *  文件内容从 begin 扇区开始连续存放，length 是字节数；目录的 length 为 0。
+ * @brief 挂载已有文件系统。
+ * @return 成功返回 0，失败返回 -1。
  */
-
-// child_count | name[0] 0| begin[0] 0| length[0]0 | type[0] | name[1] 0| begin[1] ...
-struct FsTreeNode {
-    // file
-    uint32_t child_count;                         // 目录文件个数
-    char name[FS_MAX_CHILD][FS_NAME_LEN];       // 字符串指针，存储子节点的名称
-    uint32_t begin[FS_MAX_CHILD];                 // 子节点扇区起始
-    uint32_t length[FS_MAX_CHILD];                 // 文件长度（字节
-    char type[FS_MAX_CHILD];                    // 类型 f（文件, d（目录
-};
-
+int miCoreMountFileSystem(void);
 
 /**
- * @brief 解析路径
- * @return 成功：路径名个数（>=0，根目录是 0）；失败：-1
+ * @brief 在磁盘上格式化并初始化文件系统。
+ * @param total_blocks 文件系统区域包含的逻辑块数。
+ * @return 成功返回 0，失败返回 -1。
  */
-int miPathParser(char* path, char buffer[FS_MAX_CHILD][FS_NAME_LEN]);
-
+int miCoreFormatFileSystem(uint32_t total_blocks);
 
 /**
- * @brief 读/写一个目录节点（一个扇区）
- * @return 成功：0；失败：-1
+ * @brief 读取文件的一段内容。
+ * @param path 文件绝对路径。
+ * @param buffer 接收数据的缓冲区。
+ * @param offset 文件内起始偏移。
+ * @param buffer_size 缓冲区容量。
+ * @return 成功返回读取字节数，失败返回 -1。
  */
-int miCoreReadTreeNode(uint32_t selector, struct FsTreeNode* node);
-int miCoreWriteTreeNode(uint32_t selector, struct FsTreeNode* node);
-
+int miCoreReadFile(const char* path, void* buffer,
+                   uint32_t offset, uint32_t buffer_size);
 
 /**
- * @brief 创建文件夹, 不支持嵌套
- * @param path   父目录路径（"/" 表示根目录）
- * @param name   新建目录名
- * @param sector 新目录节点占用的扇区
- * @return 成功：0；失败：-1
+ * @brief 创建或覆盖一个文件。
+ * @param parent_path 父目录绝对路径。
+ * @param name 文件名。
+ * @param buffer 要写入的内容。
+ * @param size 内容字节数。
+ * @return 成功返回 0，失败返回 -1。
  */
-int miCoreMakeDir(char* path, char* name, uint32_t sector);
-
+int miCoreWriteFile(const char* parent_path, const char* name,
+                    const void* buffer, uint32_t size);
 
 /**
- * @brief 读取文件内容
- * @param path        文件路径
- * @param buffer      输出缓冲区
- * @param offset      从文件第 offset 字节开始读（0 = 从头读）
- * @param buffer_size 缓冲区容量；只表示"能装多少"，不表示"要读多少"
- * @return 成功：实际读到的字节数（>=0；读到文件尾就是 0，可能小于 buffer_size）；失败：-1
- * @note 读到的是原始字节，不会自动补 '\0'。要当字符串用，请自己保证
- *       buffer 至少留一个字节并置 0。
+ * @brief 创建一个目录。
+ * @param parent_path 父目录绝对路径。
+ * @param name 新目录名。
+ * @return 成功返回 0，失败返回 -1。
  */
-int miCoreReadFile(char* path, char* buffer, uint32_t offset, uint32_t buffer_size);
-
+int miCoreMakeDir(const char* parent_path, const char* name);
 
 /**
- * @brief 文件创建/写入, 文件直接放置在 sector 位置上并构建 treenode，不做冲突检测
- * @return 成功：0；失败：-1
+ * @brief 删除一个空目录或普通文件。
+ * @param path 要删除的绝对路径。
+ * @return 成功返回 0，失败返回 -1。
  */
-int miCoreWriteFile(char* path, char* name, char* buffer, uint32_t* buffer_size, uint32_t sector);
+int miCoreDelete(const char* path);
+
+/**
+ * @brief 读取目录内容。
+ * @param path 目录绝对路径。
+ * @param entries 接收目录项的数组。
+ * @param capacity 数组容量。
+ * @param count 接收实际返回数量。
+ * @return 成功返回 0，失败返回 -1。
+ */
+int miCoreReadDirectory(const char* path, FsDirEntry* entries,
+                        uint32_t capacity, uint32_t* count);

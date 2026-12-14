@@ -1,16 +1,12 @@
 #pragma once
 
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "minFs/fsTree.h"
 
-/* 把一个本地文件写进镜像的文件系统：
- *   local_path 宿主机上的文件（比如 bin/kernel.bin）
- *   disk_path  镜像里的父目录（"/" 表示根目录）
- *   sector     这个文件的数据放在哪个扇区开始（自己分配，不做冲突检测）
- *   name       在文件系统里的名字
- * 成功 0；失败 -1（文件打不开、分配失败、扇区写失败…）
+/**
+ * @brief 将宿主机文件复制到文件系统。
+ * @param local_path 宿主机文件路径。
+ * @param disk_path 文件系统父目录路径。
+ * @param name 文件系统内文件名。
+ * @return 成功返回 0，失败返回 -1。
  */
-int miCopyFile(const char* local_path, const char* disk_path, uint32_t sector, const char* name);
+int miCopyFile(const char* local_path, const char* disk_path, const char* name);

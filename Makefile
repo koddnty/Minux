@@ -59,7 +59,7 @@ KERNEL_ASM_INC := $(shell find code/kernel -name '*.inc')
 #   fsTree.c 里写的是 #include <string.h>，靠 KCFLAGS 里的 -I code/tools 换成内核那份，
 #   实现由 code/tools/cstring.c 提供（strcpy/strcmp/strlen/memcpy/memset），所以它一行不用改。
 #   readSector.asm 提供内核侧的 miReadSector / miWriteSector（宿主侧那份在 host/fsSys.c）。
-KERNEL_FS_C   := code/minFs/fsTree.c
+KERNEL_FS_C   := $(shell find code/minFs -name '*.c')
 KERNEL_FS_ASM := code/minFs/readSector.asm
 
 # 每个内核子目录都进 include 路径，代码里可以直接 #include "kprintf.h"
@@ -204,7 +204,7 @@ kernel-src:
 tools: $(HOST_TOOLS)
 
 # 规则：host/xxx.c  →  bin/xxx（自动带上 fsTree.c / fsSys.c / copyFs.c）
-$(BIN)/%: host/%.c code/minFs/fsTree.c $(HOST_SUPPORT) | $(BIN)
+$(BIN)/%: host/%.c $(KERNEL_FS_C) $(HOST_SUPPORT) | $(BIN)
 	$(CC) $(CFLAGS) -o $@ $^
 
 # 只重建文件系统部分（引导链不动；内核照旧由 build.c 装进去）

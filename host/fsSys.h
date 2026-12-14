@@ -13,6 +13,7 @@
 
 int miDiskOpen(const char* path);      /* 成功 0，失败 -1 */
 void miDiskClose(void);
+int miDiskGetSize(uint64_t* bytes);    /* 成功 0，失败 -1 */
 
 int miReadSector(uint32_t lba, void* buffer, uint32_t count);        /* 成功 0，失败 -1 */
 int miWriteSector(uint32_t lba, const void* buffer, uint32_t count); /* 成功 0，失败 -1 */
