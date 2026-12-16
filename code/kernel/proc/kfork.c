@@ -28,7 +28,7 @@ static void miCoreInitProcessContext(ProcessControlBlock* pcb) {
     frame[5] = 0;       // EDX
     frame[6] = 0;       // ECX
     frame[7] = 0;       // EAX
-    frame[8] = 0x2;     // EFLAGS, IF=0
+    frame[8] = 0x202;   // EFLAGS, IF=1
     frame[9] = (uint32_t)miCoreProcessBootstrap;   // ret 目标
 
     pcb->kernel_esp = (addr_type)frame;
@@ -268,6 +268,45 @@ int miCoreSwitchProcess(pid_t pid) {
     return 0;
 }
 
+int miCoreSwitchSchedulerTask(
+    pid_t next_pid,
+    uint32_t* idle_context_esp,
+    uint32_t next_context,
+    uint32_t next_page_directory,
+    uint32_t next_kernel_stack) {
+    pid_t old_pid = curr_process;
+    uint32_t* current_context_esp;
+
+    if (idle_context_esp == 0 || next_context == 0 ||
+        next_kernel_stack == 0) {
+        return -1;
+    }
+
+    if (next_pid >= 0 &&
+        (next_pid >= MAX_PROCESS_COUNT || !process_used[next_pid])) {
+        return -1;
+    }
+
+    if (old_pid < 0) {
+        current_context_esp = idle_context_esp;
+    } else {
+        current_context_esp = &process_pcb[old_pid].kernel_esp;
+    }
+
+    if (old_pid == next_pid) {
+        return 0;
+    }
+
+    miCoreSetTSSEsp0(next_kernel_stack);
+    curr_process = next_pid;
+    mi_core_switch_process_to(
+        current_context_esp,
+        next_context,
+        next_page_directory
+    );
+    return 0;
+}
+
 
 // 释放一个地址空间的用户数据页和用户页表。
 // 调用方必须保证这个页目录当前没有被 CPU 使用，或者已经切到另一张页目录。
@@ -361,6 +400,14 @@ ProcessControlBlock* miCoreCurrentProcess(void) {
     }
 
     return &process_pcb[curr_process];
+}
+
+ProcessControlBlock* miCoreGetProcess(pid_t pid) {
+    if (pid < 0 || pid >= MAX_PROCESS_COUNT || !process_used[pid]) {
+        return 0;
+    }
+
+    return &process_pcb[pid];
 }
 
 

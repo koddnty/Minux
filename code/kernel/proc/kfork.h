@@ -77,6 +77,26 @@ ProcessControlBlock* miCoreCurrentProcess(void);
 // 当前进程 pid, 没有当前进程返回 -1
 pid_t miCoreGetPid(void);
 
+// 返回指定 pid 的进程控制块，不存在时返回 0。
+ProcessControlBlock* miCoreGetProcess(pid_t pid);
+
+/**
+ * @brief 从调度器切换到普通进程或 idle 任务。
+ * @param next_pid 目标进程 pid，负数表示 idle 任务。
+ * @param idle_context_esp idle 任务保存上下文的地址。
+ * @param next_context 目标任务的内核栈上下文地址。
+ * @param next_page_directory 目标任务页目录物理地址。
+ * @param next_kernel_stack 目标任务的内核栈顶。
+ * @return 成功返回 0，参数无效时返回 -1。
+ */
+int miCoreSwitchSchedulerTask(
+    pid_t next_pid,
+    uint32_t* idle_context_esp,
+    uint32_t next_context,
+    uint32_t next_page_directory,
+    uint32_t next_kernel_stack
+);
+
 // 加载并直接执行 path 指向的程序; 成功不返回, 失败返回 -1
 pid_t miCoreExec(const char* path);
 

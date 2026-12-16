@@ -8,6 +8,8 @@
 #include "proc/kfork.h"
 #include "minFs/fsTree.h"
 #include "io/io.h"
+#include "sched/scheduler.h"
+#include "sched/timer.h"
 
 
 int kernel_main(void) {
@@ -33,7 +35,9 @@ int kernel_main(void) {
     }
     kVagprintf("success: mount file system\n");
 
-    // 先建一个进程并切过去, 之后的用户缺页才有当前进程的栈/堆范围可查
+    miCoreSchedulerInitialize();
+
+    // 创建第一个进程并交给调度器。
     pid_t pid = miCoreCreateProcess();
     if (pid < 0) {
         kVagprintf("failed: create process\n");
@@ -41,9 +45,16 @@ int kernel_main(void) {
     }
     kVagprintf("start process: %d\n", pid);
 
-    // 切过去后不会返回: 新进程的 bootstrap 会加载用户程序并进入 ring3
-    if (miCoreSwitchProcess(pid) != 0) {
-        kVagprintf("failed: switch process\n");
+    if (miCoreSchedulerAddReady(pid) != 0) {
+        kVagprintf("failed: add process to ready queue\n");
+        while (1);
+    }
+
+    // 先配置 PIT/PIC，再启动调度器；启动后不会返回到这里。
+    miCoreTimerInitialize();
+    kVagprintf("success: init scheduler and timer\n");
+    if (miCoreSchedulerStart() != 0) {
+        kVagprintf("failed: start scheduler\n");
         while (1);
     }
 

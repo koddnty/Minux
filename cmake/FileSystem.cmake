@@ -28,8 +28,8 @@ set(MINUX_SECTOR_KERNEL 32)
 set(MINUX_IMAGE_MB 128)
 
 # 完整镜像按固定扇区写入引导链和内核，再格式化并安装文件。
-add_custom_command(
-    OUTPUT "${MINUX_IMAGE}"
+# 这是显式构建目标，每次调用都会重写目标镜像，避免使用旧镜像。
+add_custom_target(build
     COMMAND "${MINUX_DD}" if=/dev/zero of=${MINUX_IMAGE}
             bs=1M count=${MINUX_IMAGE_MB} status=none
     COMMAND "${MINUX_DD}" if=${MINUX_BIN_DIR}/MBR.bin
@@ -44,4 +44,3 @@ add_custom_command(
     COMMAND "$<TARGET_FILE:fsinstall>" "${MINUX_IMAGE}" "${MINUX_STAGING_DIR}"
     DEPENDS mbr loader kernel mkfs fsinstall fs-staging
     VERBATIM)
-add_custom_target(build DEPENDS "${MINUX_IMAGE}")

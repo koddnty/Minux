@@ -85,6 +85,9 @@ extern __bss_end
 global page_fault_entry
 extern miCorePageFaultHandler
 
+; 时钟中断
+extern timer_interrupt_entry
+
 global enter_user_mode
 extern user_test
 
@@ -194,6 +197,15 @@ kernel_reload_cs:
     shr eax, 16
     mov word [IDT + 14 * 8 + 6], ax
 
+    ; IRQ0 由 PIC 重映射到 0x20，填入时钟中断门。
+    mov eax, timer_interrupt_entry
+    mov word [IDT + 0x20 * 8], ax
+    mov word [IDT + 0x20 * 8 + 2], SelectorKernelCode32
+    mov byte [IDT + 0x20 * 8 + 4], 0
+    mov byte [IDT + 0x20 * 8 + 5], 10001110b
+    shr eax, 16
+    mov word [IDT + 0x20 * 8 + 6], ax
+
     ; 0x80(系统调用)表项同理, 汇编期地址不固定, 运行时再回填
     mov eax, syscall_entry
     mov word [IDT + 0x80 * 8], ax
@@ -226,7 +238,7 @@ enter_user_mode:
 
     push (SelectorUserData32 | 3)       ; SS     = 0x23
     push ecx                            ; ESP    = 用户栈
-    push 0x2                             ; EFLAGS = IF=0(还没初始化 PIC/PIT)
+    push 0x202                           ; EFLAGS = IF=1
     push (SelectorUserCode32 | 3)       ; CS     = 0x1B
     push eax                            ; EIP    = 用户代码
     iretd
@@ -306,7 +318,10 @@ IDT:
     db 0
     db 10001110b
     dw 0                    ; offset 31:16 运行时回填
-    times (0x80 - 15) dq 0  ; 15..127 号表项补零, 时钟中断尚未启用
+    times (0x20 - 15) dq 0  ; 15..31 号表项补零
+    ; IRQ0 时钟中断表项在 kernel_entry 中运行时回填
+    dq 0                    ; 0x20
+    times (0x80 - 0x21) dq 0 ; 33..127 号表项补零
 
     ; syscall
     dw 0                    ; offset 15:0  运行时回填
