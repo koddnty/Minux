@@ -11,6 +11,7 @@ static uint8_t tty_file_storage[sizeof(TtyFile)] __attribute__((aligned(4)));
 static TtyFile* tty_file;
 static int io_initialized;
 
+
 void ProcessFileTable::initialize() {
     for (uint32_t fd = 0; fd < MI_PROCESS_MAX_FD; fd++) {
         entries_[fd] = 0;
@@ -69,8 +70,10 @@ extern "C" int miIoInitialize(void) {
 
     Console* console0 = miCoreGetConsole0();
     console0->initialize();
+    console0->activate();
     tty0_storage.initialize(console0);
     tty_file = new (tty_file_storage) TtyFile(&tty0_storage);
+    tty0_storage.focus();
     io_initialized = 1;
     return 0;
 }
@@ -139,4 +142,10 @@ extern "C" int kernel_write(int fd, const void* buffer, uint32_t size) {
     }
 
     return miCoreFileWrite(process->file_table, fd, buffer, size);
+}
+
+extern "C" int kernel_read(int fd, void* buffer, uint32_t size) {
+    ProcessControlBlock* process = miCoreCurrentProcess();
+    if (process == 0) return -1;
+    return miCoreFileRead(process->file_table, fd, buffer, size);
 }

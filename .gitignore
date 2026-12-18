@@ -8,3 +8,4 @@ test/bin
 bin
 build
 cmake-build-*
+image-root

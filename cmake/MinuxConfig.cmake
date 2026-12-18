@@ -46,17 +46,7 @@ foreach(directory IN LISTS MINUX_KERNEL_INCLUDE_DIRS_EXTRA)
 endforeach()
 list(REMOVE_DUPLICATES MINUX_KERNEL_INCLUDE_DIRS)
 
-# 内核、用户程序和测试程序都不依赖宿主机 libc。
-set(MINUX_KERNEL_C_FLAGS
-    -m32 -ffreestanding -fno-pie -fno-stack-protector -fno-builtin
-    -fno-asynchronous-unwind-tables)
-foreach(directory IN LISTS MINUX_KERNEL_INCLUDE_DIRS)
-    list(APPEND MINUX_KERNEL_C_FLAGS "-I${directory}")
-endforeach()
-set(MINUX_KERNEL_CPP_FLAGS
-    ${MINUX_KERNEL_C_FLAGS}
-    -fno-exceptions -fno-rtti -fno-use-cxa-atexit
-    -fno-threadsafe-statics)
+# NASM 的 include 参数单独生成。
 set(MINUX_NASM_INCLUDE_FLAGS)
 foreach(directory IN LISTS MINUX_KERNEL_INCLUDE_DIRS)
     list(APPEND MINUX_NASM_INCLUDE_FLAGS "-I${directory}/")

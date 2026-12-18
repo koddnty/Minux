@@ -1,5 +1,14 @@
 #include "stdio.h"
 
+int read(int fd, void* buffer, unsigned int size) {
+    int result;
+    asm volatile("int $0x80"
+        : "=a"(result)
+        : "a"(5), "b"(fd), "c"(buffer), "d"(size)
+        : "memory");
+    return result;
+}
+
 int write(int fd, const void* buffer, unsigned int size) {
     int result;
 

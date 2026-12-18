@@ -1,6 +1,9 @@
 #pragma once
 
 #include <stdint.h>
+#include "kernel/input/inputEvent.h"
+
+class Tty;
 
 #define MI_CONSOLE_COLUMNS 80
 #define MI_CONSOLE_ROWS 25
@@ -9,6 +12,14 @@ class Console {
 public:
     /* 初始化虚拟屏幕并显示空白内容。 */
     void initialize();
+    /* 切换物理显示和键盘输入到此 Console。 */
+    void activate();
+    /* 设置此 Console 内的焦点 TTY。 */
+    void focusTty(Tty* tty);
+    /* 仅当 tty 为当前焦点时释放焦点。 */
+    void blurTty(Tty* tty);
+    /* 将按键交给焦点 TTY。 */
+    void handleKeyEvent(KeyEvent event);
     /* 清空虚拟屏幕。 */
     void clear();
 
@@ -37,6 +48,7 @@ private:
     uint32_t row_;
     uint32_t column_;
     bool active_;
+    Tty* focused_tty_;
 };
 
 /* 初始化默认 Console。 */

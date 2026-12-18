@@ -44,8 +44,8 @@ static void miCorePicInitialize(void) {
     miCoreOutByte(PIC_SLAVE_DATA, 0x01);
     miCoreIoWait();
 
-    /* 只打开 IRQ0，键盘 IRQ1 等待后续实现。 */
-    miCoreOutByte(PIC_MASTER_DATA, 0xFE);
+    /* 打开时钟和键盘中断。 */
+    miCoreOutByte(PIC_MASTER_DATA, 0xFC);
     miCoreOutByte(PIC_SLAVE_DATA, 0xFF);
 }
 

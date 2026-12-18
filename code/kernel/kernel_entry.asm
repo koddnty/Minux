@@ -87,6 +87,7 @@ extern miCorePageFaultHandler
 
 ; 时钟中断
 extern timer_interrupt_entry
+extern keyboard_interrupt_entry
 
 global enter_user_mode
 extern user_test
@@ -206,6 +207,14 @@ kernel_reload_cs:
     shr eax, 16
     mov word [IDT + 0x20 * 8 + 6], ax
 
+    mov eax, keyboard_interrupt_entry
+    mov word [IDT + 0x21 * 8], ax
+    mov word [IDT + 0x21 * 8 + 2], SelectorKernelCode32
+    mov byte [IDT + 0x21 * 8 + 4], 0
+    mov byte [IDT + 0x21 * 8 + 5], 10001110b
+    shr eax, 16
+    mov word [IDT + 0x21 * 8 + 6], ax
+
     ; 0x80(系统调用)表项同理, 汇编期地址不固定, 运行时再回填
     mov eax, syscall_entry
     mov word [IDT + 0x80 * 8], ax
@@ -321,7 +330,8 @@ IDT:
     times (0x20 - 15) dq 0  ; 15..31 号表项补零
     ; IRQ0 时钟中断表项在 kernel_entry 中运行时回填
     dq 0                    ; 0x20
-    times (0x80 - 0x21) dq 0 ; 33..127 号表项补零
+    dq 0                    ; 0x21
+    times (0x80 - 0x22) dq 0 ; 34..127 号表项补零
 
     ; syscall
     dw 0                    ; offset 15:0  运行时回填

@@ -1,15 +1,52 @@
 #include "console.h"
+#include "tty.h"
 
 static volatile uint8_t* const video_memory =
     (volatile uint8_t*)0xB8000;
 
 static Console console0;
+static Console* active_console;
+
+static void consoleKeyEventHandler(KeyEvent event) {
+    if (active_console) active_console->handleKeyEvent(event);
+}
 
 void Console::initialize() {
     row_ = 0;
     column_ = 0;
-    active_ = true;
+    active_ = false;
+    focused_tty_ = 0;
     clear();
+}
+
+void Console::activate() {
+    uint32_t flags;
+    asm volatile("pushfl; popl %0; cli" : "=r"(flags) : : "memory");
+    if (active_console) active_console->active_ = false;
+    active_console = this;
+    active_ = true;
+    miCoreSetKeyEventHandler(consoleKeyEventHandler);
+    render();
+    asm volatile("pushl %0; popfl" : : "r"(flags) : "memory", "cc");
+}
+
+void Console::focusTty(Tty* tty) {
+    if (!tty || !tty->isBoundTo(this)) return;
+    uint32_t flags;
+    asm volatile("pushfl; popl %0; cli" : "=r"(flags) : : "memory");
+    focused_tty_ = tty;
+    asm volatile("pushl %0; popfl" : : "r"(flags) : "memory", "cc");
+}
+
+void Console::blurTty(Tty* tty) {
+    uint32_t flags;
+    asm volatile("pushfl; popl %0; cli" : "=r"(flags) : : "memory");
+    if (focused_tty_ == tty) focused_tty_ = 0;
+    asm volatile("pushl %0; popfl" : : "r"(flags) : "memory", "cc");
+}
+
+void Console::handleKeyEvent(KeyEvent event) {
+    if (focused_tty_) focused_tty_->handleKeyEvent(event);
 }
 
 void Console::clear() {

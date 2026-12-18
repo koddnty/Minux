@@ -4,6 +4,7 @@ global syscall_return
 ; 选择子在 kernel_entry.asm 里定义(GDT 是它的), 用 extern 引过来
 extern SelectorKernelData32
 extern kernel_write
+extern kernel_read
 extern miCoreFork
 extern miCoreExec
 extern miCoreGetPid
@@ -72,7 +73,7 @@ kernel_write_entry:
 ; 系统调用表 ----------------------------------------
 [section .data]
 ; repair: 表项个数, syscall_entry 用它做越界检查(加新调用别忘了改这个数)
-SYSCALL_COUNT equ 5
+SYSCALL_COUNT equ 6
 
 syscall_table:
     dd syscall_exit
@@ -80,10 +81,20 @@ syscall_table:
     dd syscall_fork                         ; 进程创建
     dd syscall_exec                         ; 加载并执行
     dd syscall_get_pid                      ; 获取当前 pid
+    dd kernel_read_entry
 
 
 ; fork: 把当前 syscall 现场指针传给内核, 返回值写回保存的 EAX
 [section .text]
+kernel_read_entry:
+    push edx
+    push ecx
+    push ebx
+    call kernel_read
+    add esp, 12
+    mov [esp + 28], eax
+    jmp syscall_return
+
 syscall_fork:
     push esp
     call miCoreFork

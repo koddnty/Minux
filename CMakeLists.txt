@@ -1,11 +1,11 @@
 cmake_minimum_required(VERSION 3.20)
+set(CMAKE_ASM_NASM_OBJECT_FORMAT elf32)
 project(minux C CXX ASM_NASM)
 
-# 这些选项只描述语言标准；内核的 freestanding 参数在 Kernel.cmake 中配置。
+# 语言标准全局配置，裸机编译参数由各目标设置。
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_EXTENSIONS OFF)
-set(CMAKE_ASM_NASM_OBJECT_FORMAT elf32)
 
 # 每个模块负责一种产物，按依赖顺序加载即可。
 include("${CMAKE_SOURCE_DIR}/cmake/MinuxConfig.cmake")

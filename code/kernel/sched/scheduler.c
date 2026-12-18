@@ -12,7 +12,7 @@ typedef enum SchedulerTaskState {
     TASK_BLOCKED
 } SchedulerTaskState;
 
-static pid_t ready_queue[MAX_PROCESS_COUNT];
+static pid_t ready_queue[MAX_PROCESS_COUNT];                // 就绪任务队列
 static SchedulerTaskState task_states[MAX_PROCESS_COUNT];
 static uint32_t ready_head;
 static uint32_t ready_tail;
