@@ -4,11 +4,37 @@
 
 #include "kernel/base.h"
 
+/* 一个等待队列对应一种等待条件。 */
+typedef struct SchedulerWaitQueue {
+    pid_t head;
+    pid_t tail;
+} SchedulerWaitQueue;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* 初始化就绪队列和独立的 idle 任务。 */
 void miCoreSchedulerInitialize(void);
 
 /* 把一个新建进程加入就绪队列。 */
 int miCoreSchedulerAddReady(pid_t pid);
+
+/* 初始化等待队列。 */
+void miCoreWaitQueueInitialize(SchedulerWaitQueue* queue);
+
+/**
+ * @brief 阻塞当前进程并切换任务。
+ * @param queue 等待队列。
+ * @return 被唤醒后返回 0，无法阻塞时返回 -1。
+ */
+int miCoreSchedulerBlock(SchedulerWaitQueue* queue);
+
+/* 将队列中的等待进程移到就绪队列。 */
+void miCoreSchedulerWakeAll(SchedulerWaitQueue* queue);
+
+/* 从调度队列移除已停止的进程。 */
+int miCoreSchedulerForget(pid_t pid);
 
 /**
  * @brief 启动调度器并切换到第一个就绪进程。
@@ -21,3 +47,7 @@ void miCoreSchedulerOnTimer(void);
 
 /* 返回系统启动以来的时钟节拍数。 */
 uint32_t miCoreSchedulerGetTicks(void);
+
+#ifdef __cplusplus
+}
+#endif

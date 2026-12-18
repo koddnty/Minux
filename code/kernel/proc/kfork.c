@@ -4,6 +4,7 @@
 #include "kernel/memory/kmemory_internal.h"
 #include "kernel/memory/kalloc.h"
 #include "kernel/io/io.h"
+#include "kernel/sched/scheduler.h"
 
 static char program_buffer[MI_CORE_PAGE_SIZE];
 static char exec_path_buffer[64];
@@ -218,6 +219,10 @@ pid_t miCoreFork(uint32_t* parent_frame) {
 
     child->kernel_esp = (addr_type)switchframe;
 
+    if (miCoreSchedulerAddReady(child_pid) != 0) {
+        miCoreCleanProcess(child_pid);
+        return -1;
+    }
     return child_pid;
 }
 
@@ -372,6 +377,9 @@ int miCoreCleanProcess(pid_t pid) {
     if (pd_virt == 0 || pcb->phys_page_directory == miCoreGetCR3()) {
         return -1;
     }
+
+    // 释放进程资源前移除就绪或等待队列中的引用。
+    if (miCoreSchedulerForget(pid) != 0) return -1;
 
     if (miCoreReleaseUserAddressSpace(pcb) != 0) {
         return -1;

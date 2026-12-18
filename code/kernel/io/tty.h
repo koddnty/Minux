@@ -4,6 +4,7 @@
 #include "console.h"
 #include "file.h"
 #include "kernel/input/inputEvent.h"
+#include "kernel/sched/scheduler.h"
 
 #define MI_TTY_HISTORY_ROWS 256
 #define MI_TTY_INPUT_CAPACITY 256
@@ -11,7 +12,8 @@
 class Tty {
 public:
     constexpr Tty() : console_(0), history_(0), first_(0), rows_(0), row_(0),
-                      column_(0), view_(0), input_(0), head_(0), tail_(0), echo_(false) {}
+                      column_(0), view_(0), input_(0), head_(0), tail_(0),
+                      read_waiters_{-1, -1}, echo_(false) {}
 
     /**
      * @brief 分配 TTY 输出历史并绑定 Console。
@@ -23,7 +25,7 @@ public:
     void destroy();
 
     /* 进程读写接口 */
-    /* 读取已有输入。 */
+    /* 无输入时阻塞当前进程。 */
     int read(void* buffer, uint32_t size);
     /**
      * @brief 写入输出历史。
@@ -75,6 +77,7 @@ private:
     char* input_;
     uint32_t head_;
     uint32_t tail_;
+    SchedulerWaitQueue read_waiters_;
     bool echo_;
 };
 

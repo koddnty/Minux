@@ -14,11 +14,23 @@ typedef enum SchedulerTaskState {
 
 static pid_t ready_queue[MAX_PROCESS_COUNT];                // 就绪任务队列
 static SchedulerTaskState task_states[MAX_PROCESS_COUNT];
+static pid_t wait_next[MAX_PROCESS_COUNT];                          // 等待链表
+static SchedulerWaitQueue* wait_owner[MAX_PROCESS_COUNT];           // 记录阻塞线程所属阻塞队列
 static uint32_t ready_head;
 static uint32_t ready_tail;
 static uint32_t ready_count;
 static uint32_t scheduler_ticks;
 static int scheduler_started;
+
+static uint32_t miCoreSchedulerLock(void) {
+    uint32_t flags;
+    asm volatile("pushfl; popl %0; cli" : "=r"(flags) : : "memory");
+    return flags;
+}
+
+static void miCoreSchedulerUnlock(uint32_t flags) {
+    asm volatile("pushl %0; popfl" : : "r"(flags) : "memory", "cc");
+}
 
 /* idle 任务不进入就绪队列，只在队列为空时作为调度兜底。 */
 static uint32_t idle_stack[CORE_STACK_SIZE / sizeof(uint32_t)]
@@ -104,6 +116,8 @@ static int miCoreSwitchToNextTask(pid_t next_pid) {
 void miCoreSchedulerInitialize(void) {
     for (pid_t pid = 0; pid < MAX_PROCESS_COUNT; pid++) {
         task_states[pid] = TASK_UNUSED;
+        wait_next[pid] = -1;
+        wait_owner[pid] = 0;
     }
 
     ready_head = 0;
@@ -112,6 +126,90 @@ void miCoreSchedulerInitialize(void) {
     scheduler_ticks = 0;
     scheduler_started = 0;
     miCoreInitializeIdleContext();
+}
+
+void miCoreWaitQueueInitialize(SchedulerWaitQueue* queue) {
+    queue->head = -1;
+    queue->tail = -1;
+}
+
+int miCoreSchedulerBlock(SchedulerWaitQueue* queue) {
+    uint32_t flags = miCoreSchedulerLock();
+    pid_t current = miCoreGetPid();
+    if (!queue || !scheduler_started || current < 0 ||
+        task_states[current] != TASK_RUNNING) {
+        miCoreSchedulerUnlock(flags);
+        return -1;
+    }
+
+    // 将当前进程挂到等待队列尾部。
+    wait_next[current] = -1;
+    wait_owner[current] = queue;
+    if (queue->tail >= 0) wait_next[queue->tail] = current;
+    else queue->head = current;
+    queue->tail = current;
+    task_states[current] = TASK_BLOCKED;
+
+    // 当前进程恢复运行时，从这里继续返回。
+    pid_t next = miCoreReadyQueuePop();
+    if (next >= 0) task_states[next] = TASK_RUNNING;
+    else next = SCHEDULER_IDLE_PID;
+    miCoreSwitchToNextTask(next);
+    miCoreSchedulerUnlock(flags);
+    return 0;
+}
+
+void miCoreSchedulerWakeAll(SchedulerWaitQueue* queue) {
+    if (!queue) return;
+    uint32_t flags = miCoreSchedulerLock();
+    while (queue->head >= 0) {
+        pid_t pid = queue->head;
+        queue->head = wait_next[pid];
+        wait_next[pid] = -1;
+        wait_owner[pid] = 0;
+        if (task_states[pid] == TASK_BLOCKED) miCoreReadyQueuePush(pid);
+    }
+    queue->tail = -1;
+    miCoreSchedulerUnlock(flags);
+}
+
+int miCoreSchedulerForget(pid_t pid) {
+    if (pid < 0 || pid >= MAX_PROCESS_COUNT) return -1;
+    uint32_t flags = miCoreSchedulerLock();
+    if (task_states[pid] == TASK_RUNNING) {
+        miCoreSchedulerUnlock(flags);
+        return -1;
+    }
+    if (task_states[pid] == TASK_READY) {
+        uint32_t count = ready_count;
+        for (uint32_t i = 0; i < count; i++) {
+            pid_t item = miCoreReadyQueuePop();
+            if (item != pid) {
+                ready_queue[ready_tail] = item;
+                ready_tail = (ready_tail + 1) % MAX_PROCESS_COUNT;
+                ready_count++;
+            }
+        }
+    }
+    if (task_states[pid] == TASK_BLOCKED && wait_owner[pid]) {
+        SchedulerWaitQueue* queue = wait_owner[pid];
+        pid_t prev = -1;
+        pid_t item = queue->head;
+        while (item >= 0 && item != pid) {
+            prev = item;
+            item = wait_next[item];
+        }
+        if (item == pid) {
+            if (prev < 0) queue->head = wait_next[pid];
+            else wait_next[prev] = wait_next[pid];
+            if (queue->tail == pid) queue->tail = prev;
+        }
+    }
+    wait_next[pid] = -1;
+    wait_owner[pid] = 0;
+    task_states[pid] = TASK_UNUSED;
+    miCoreSchedulerUnlock(flags);
+    return 0;
 }
 
 int miCoreSchedulerAddReady(pid_t pid) {
