@@ -515,7 +515,7 @@ void miCoreHandleSegfault(uint32_t addr) {
 // 新进程第一次被切到时的内核入口:
 // 此时已经在自己的 CR3 和内核栈上, 在这里加载用户程序并进入 ring3
 static void miCoreProcessBootstrap(void) {
-    miCoreProgramLoader("/test/hellominux");
+    miCoreProgramLoader("/apps/terminal");
 
     // 加载失败时不能让 CPU 跑飞
     for (;;) {

@@ -70,8 +70,8 @@ extern "C" int miIoInitialize(void) {
 
     Console* console0 = miCoreGetConsole0();
     console0->initialize();
+    if (tty0_storage.initialize(console0) != 0) return -1;
     console0->activate();
-    tty0_storage.initialize(console0);
     tty_file = new (tty_file_storage) TtyFile(&tty0_storage);
     tty0_storage.focus();
     io_initialized = 1;
@@ -148,4 +148,16 @@ extern "C" int kernel_read(int fd, void* buffer, uint32_t size) {
     ProcessControlBlock* process = miCoreCurrentProcess();
     if (process == 0) return -1;
     return miCoreFileRead(process->file_table, fd, buffer, size);
+}
+
+extern "C" void miConsolePutChar(char c) {
+    tty0_storage.write(&c, 1);
+}
+
+extern "C" void miConsoleClear(void) {
+    tty0_storage.clear();
+}
+
+extern "C" void miConsoleScroll(uint32_t count) {
+    tty0_storage.page(count > 0x7fffffffU ? 0x7fffffff : (int32_t)count);
 }

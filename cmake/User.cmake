@@ -22,4 +22,21 @@ add_custom_command(
             "${CMAKE_SOURCE_DIR}/code/user/apps/user.ld"
     COMMAND_EXPAND_LISTS
     VERBATIM)
-add_custom_target(user-apps DEPENDS "${MINUX_USER_BIN}")
+add_library(terminal_objects OBJECT
+    code/user/apps/start.asm code/user/apps/terminal.c code/user/lib/stdio.c)
+target_link_libraries(terminal_objects PRIVATE user_options)
+
+set(MINUX_TERMINAL_BIN "${MINUX_BIN_DIR}/user/terminal.bin")
+set(MINUX_TERMINAL_ELF "${MINUX_BIN_DIR}/user/terminal.elf")
+add_custom_command(
+    OUTPUT "${MINUX_TERMINAL_BIN}"
+    BYPRODUCTS "${MINUX_TERMINAL_ELF}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${MINUX_BIN_DIR}/user"
+    COMMAND "${MINUX_LD}" -m elf_i386 -T "${CMAKE_SOURCE_DIR}/code/user/apps/user.ld"
+            -o "${MINUX_TERMINAL_ELF}" $<TARGET_OBJECTS:terminal_objects>
+    COMMAND "${MINUX_OBJCOPY}" -O binary "${MINUX_TERMINAL_ELF}" "${MINUX_TERMINAL_BIN}"
+    DEPENDS terminal_objects $<TARGET_OBJECTS:terminal_objects>
+            "${CMAKE_SOURCE_DIR}/code/user/apps/user.ld"
+    COMMAND_EXPAND_LISTS
+    VERBATIM)
+add_custom_target(user-apps DEPENDS "${MINUX_USER_BIN}" "${MINUX_TERMINAL_BIN}")

@@ -13,6 +13,8 @@ add_custom_target(fs-staging
             "${MINUX_STAGING_DIR}/test/hellominux"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${MINUX_USER_BIN}"
             "${MINUX_STAGING_DIR}/apps/fibonacci"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${MINUX_TERMINAL_BIN}"
+            "${MINUX_STAGING_DIR}/apps/terminal"
     DEPENDS kernel test-progs user-apps
     VERBATIM)
 
