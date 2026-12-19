@@ -110,28 +110,27 @@ kernel_entry:
 
 [SECTION .text]
 ; 缺页中断处理函数入口
-; repair: 错误码 bit0 = P(1=页本来就存在, 是保护性缺页), bit2 = U/S(0=内核态访问)。
-; repair: 这两种都补不了页(按需分页只对 P=0 有意义), 交给 handler 只会疯狂重试成
-; repair: 缺页风暴。直接停住, 用 -d int 看第一条 v=0e 的错误码就能定位。
+; 非保护性缺页由处理函数检查用户栈和堆范围。
+; 内核读写用户缓冲区时也可能触发按需分页。
 page_fault_entry:
-    mov al, [esp]
+    push eax
+    mov al, [esp + 4]
     test al, 0x01
     jnz kernel_fault_panic
-    test al, 0x04
-    jz kernel_fault_panic
+    pop eax
 
     push ds
     push es
     push fs
     push gs
 
+    pushad
+
     mov ax, SelectorKernelData32
     mov ds, ax
     mov es, ax
     mov fs, ax
     mov gs, ax
-
-    pushad
 
     mov eax, cr2
     push eax

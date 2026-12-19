@@ -6,7 +6,8 @@ target_compile_options(user_options INTERFACE
 target_include_directories(user_options INTERFACE "${CMAKE_SOURCE_DIR}/code")
 
 add_library(fibonacci_objects OBJECT
-    code/user/apps/start.asm code/user/apps/fibonacci.c code/user/lib/stdio.c code/user/lib/unistd.c)
+    code/user/apps/start.asm code/user/apps/fibonacci.c code/user/lib/stdio.c
+    code/user/lib/unistd.c code/user/lib/malloc.c)
 target_link_libraries(fibonacci_objects PRIVATE user_options)
 
 set(MINUX_USER_BIN "${MINUX_BIN_DIR}/user/fibonacci.bin")
@@ -23,7 +24,8 @@ add_custom_command(
     COMMAND_EXPAND_LISTS
     VERBATIM)
 add_library(terminal_objects OBJECT
-    code/user/apps/start.asm code/user/apps/terminal.c code/user/lib/stdio.c code/user/lib/unistd.c)
+    code/user/apps/start.asm code/user/apps/terminal.c code/user/lib/stdio.c
+    code/user/lib/unistd.c code/user/lib/malloc.c)
 target_link_libraries(terminal_objects PRIVATE user_options)
 
 set(MINUX_TERMINAL_BIN "${MINUX_BIN_DIR}/user/terminal.bin")

@@ -27,3 +27,7 @@ int close(int fd) {
 int lseek(int fd, int offset, int whence) {
     return syscall3(8, fd, offset, whence);
 }
+
+void* sbrk(int increment) {
+    return (void*)syscall3(9, increment, 0, 0);
+}

@@ -23,9 +23,7 @@ SECTIONS
 
     .data : {
         *(.data*)
-    }
-
-    .bss : {
+        BYTE(0)
         *(.bss*)
         *(COMMON)
     }

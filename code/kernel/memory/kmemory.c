@@ -270,14 +270,19 @@ void miCorePageFaultHandler(uint32_t fault_addr) {
         }
 
         // 用户堆: 当前堆范围内按需补页
-        if (virtual_addr >= pcb->pmpa.begin_of_user_heap &&
-            virtual_addr < pcb->pmpa.end_of_user_heap) {
+        if (fault_addr >= pcb->pmpa.begin_of_user_heap &&
+            fault_addr < pcb->pmpa.end_of_user_heap) {
             valid = 1;
         }
     }
 
     if (!valid) {
         // 不在当前进程的用户栈/堆里, 不补页, 直接按 segfault 处理
+        miCoreHandleSegfault(fault_addr);
+        return;
+    }
+
+    if (miCorePageGetPhysical(miCoreGetCR3(), virtual_addr)) {
         miCoreHandleSegfault(fault_addr);
         return;
     }
@@ -295,6 +300,11 @@ void miCorePageFaultHandler(uint32_t fault_addr) {
         physical_addr,
         PAGE_PRESENT | PAGE_WRITE | PAGE_USER
     );
+    if (!miCorePageGetPhysical(miCoreGetCR3(), virtual_addr)) {
+        miCoreMemoryFreePage(physical_addr);
+        while (1);
+    }
+    memset((void*)virtual_addr, 0, PAGE_SIZE);
 }
 
 // 建立虚拟地址到物理地址的映射

@@ -6,7 +6,6 @@
 #define USER_VIDEO_VADDR 0xB8000
 
 #define MAX_PROCESS_COUNT 128
-#define PROCESS_DEFAULT_HEAP_SIZE  (4 * 1024 * 1024)        // 用户堆初始大小
 
 
 // 内核内存段默认值(都在 0-1GB 内核区内, 使用时再建立映射)
@@ -35,7 +34,7 @@ typedef struct ProcessMemoryPartition {
     addr_type begin_of_user_stack;      // 用户栈底
     addr_type end_of_user_stack;        // 用户栈顶
     addr_type begin_of_user_heap;       // 用户堆起始
-    addr_type end_of_user_heap;         // 用户堆当前结束, 初始为起始 + PROCESS_DEFAULT_HEAP_SIZE
+    addr_type end_of_user_heap;         // 用户堆当前结束地址
 } ProcessMemoryPartition;
 
 typedef struct ProcessControlBlock {

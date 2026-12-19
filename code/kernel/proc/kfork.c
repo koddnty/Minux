@@ -75,8 +75,7 @@ static pid_t miCoreCreateProcessRaw(void) {
         pcb->pmpa.begin_of_user_stack = BEGIN_OF_USER_STACK;
         pcb->pmpa.end_of_user_stack = END_OF_USER_STACK;
         pcb->pmpa.begin_of_user_heap = BEGIN_OF_USER_HEAP;
-        pcb->pmpa.end_of_user_heap =
-            BEGIN_OF_USER_HEAP + PROCESS_DEFAULT_HEAP_SIZE;
+        pcb->pmpa.end_of_user_heap = BEGIN_OF_USER_HEAP;
         pcb->pmpa.end_of_core_stack = (addr_type)kernel_stack;
         pcb->pmpa.begin_of_core_stack =
             (addr_type)kernel_stack + CORE_STACK_SIZE;
@@ -489,6 +488,8 @@ pid_t miCoreExec(const char* path) {
 
     current->phys_page_directory = new_pd_phys;
     current->page_directory = new_pd_virt;
+    current->pmpa.begin_of_user_heap = BEGIN_OF_USER_HEAP;
+    current->pmpa.end_of_user_heap = BEGIN_OF_USER_HEAP;
     miCoreLoadCR3(new_pd_phys);
 
     // 旧页目录已经不再使用，释放它本身及其页表窗口槽位。
@@ -581,6 +582,7 @@ static int miCoreLoadProgram(const char* path, uint32_t cr3) {
         );
 
         // 页面已经建立映射，内核可以直接通过用户虚拟地址写入程序。
+        memset((void*)virtual_addr, 0, MI_CORE_PAGE_SIZE);
         memcpy(
             (void*)virtual_addr,
             program_buffer,
@@ -621,6 +623,7 @@ static int miCoreLoadProgram(const char* path, uint32_t cr3) {
         stack_page,
         PAGE_PRESENT | PAGE_WRITE | PAGE_USER
     );
+    memset((void*)USER_STACK_VADDR, 0, MI_CORE_PAGE_SIZE);
 
     kVagprintf(
         "load user program: %s, size=%u, entry=0x%x, stack=0x%x\n",
