@@ -1,0 +1,213 @@
+{
+  "nodes": [
+    {
+      "id": "n000000000000001",
+      "type": "text",
+      "text": "**系统启动**\n\n参考 code/boot/MBR.asm、loader.asm、code/kernel/kernel_entry.asm、main.c",
+      "x": 0,
+      "y": -170,
+      "width": 760,
+      "height": 125,
+      "color": "4"
+    },
+    {
+      "id": "n000000000000002",
+      "type": "text",
+      "text": "BIOS 加载启动扇区并执行",
+      "x": 0,
+      "y": 0,
+      "width": 480,
+      "height": 95,
+      "color": "4"
+    },
+    {
+      "id": "n000000000000003",
+      "type": "text",
+      "text": "MBR 加载 Loader 并跳转",
+      "x": 0,
+      "y": 150,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000004",
+      "type": "text",
+      "text": "Loader 加载内核，建立保护模式所需环境",
+      "x": 0,
+      "y": 300,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000005",
+      "type": "text",
+      "text": "内核入口设置段和栈，清零 BSS",
+      "x": 0,
+      "y": 450,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000006",
+      "type": "text",
+      "text": "kernel_main 初始化物理内存和页表专区",
+      "x": 0,
+      "y": 600,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000007",
+      "type": "text",
+      "text": "初始化 I/O，挂载 MinFs",
+      "x": 0,
+      "y": 750,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000008",
+      "type": "text",
+      "text": "初始化调度器，创建首个进程",
+      "x": 0,
+      "y": 900,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000009",
+      "type": "text",
+      "text": "加入就绪队列，初始化 PIT 和 PIC",
+      "x": 0,
+      "y": 1050,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n00000000000000a",
+      "type": "text",
+      "text": "启动调度，进入用户态 launcher",
+      "x": 0,
+      "y": 1200,
+      "width": 480,
+      "height": 95,
+      "color": "4"
+    },
+    {
+      "id": "n00000000000000b",
+      "type": "text",
+      "text": "launcher 等待回车并启动 Shell",
+      "x": 0,
+      "y": 1350,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n00000000000000c",
+      "type": "text",
+      "text": "初始化失败时停止启动",
+      "x": 590,
+      "y": 600,
+      "width": 260,
+      "height": 90,
+      "color": "1"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e000000000000001",
+      "fromNode": "n000000000000002",
+      "fromSide": "bottom",
+      "toNode": "n000000000000003",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000002",
+      "fromNode": "n000000000000003",
+      "fromSide": "bottom",
+      "toNode": "n000000000000004",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000003",
+      "fromNode": "n000000000000004",
+      "fromSide": "bottom",
+      "toNode": "n000000000000005",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000004",
+      "fromNode": "n000000000000005",
+      "fromSide": "bottom",
+      "toNode": "n000000000000006",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000005",
+      "fromNode": "n000000000000006",
+      "fromSide": "bottom",
+      "toNode": "n000000000000007",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000006",
+      "fromNode": "n000000000000007",
+      "fromSide": "bottom",
+      "toNode": "n000000000000008",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000007",
+      "fromNode": "n000000000000008",
+      "fromSide": "bottom",
+      "toNode": "n000000000000009",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000008",
+      "fromNode": "n000000000000009",
+      "fromSide": "bottom",
+      "toNode": "n00000000000000a",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000009",
+      "fromNode": "n00000000000000a",
+      "fromSide": "bottom",
+      "toNode": "n00000000000000b",
+      "toSide": "top"
+    },
+    {
+      "id": "e00000000000000a",
+      "fromNode": "n000000000000006",
+      "fromSide": "right",
+      "toNode": "n00000000000000c",
+      "toSide": "left",
+      "label": "失败"
+    },
+    {
+      "id": "e00000000000000b",
+      "fromNode": "n000000000000007",
+      "fromSide": "right",
+      "toNode": "n00000000000000c",
+      "toSide": "left",
+      "label": "失败"
+    },
+    {
+      "id": "e00000000000000c",
+      "fromNode": "n000000000000008",
+      "fromSide": "right",
+      "toNode": "n00000000000000c",
+      "toSide": "left",
+      "label": "失败"
+    },
+    {
+      "id": "e00000000000000d",
+      "fromNode": "n000000000000009",
+      "fromSide": "right",
+      "toNode": "n00000000000000c",
+      "toSide": "left",
+      "label": "失败"
+    }
+  ]
+}

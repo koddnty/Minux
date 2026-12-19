@@ -20,3 +20,10 @@ int mkdir(const char* path);
 int unlink(const char* path);
 /* 删除空目录，失败返回 -1。 */
 int rmdir(const char* path);
+
+/* 移动或重命名，不覆盖已有目标。 */
+int rename(const char* source, const char* destination);
+/* 清空当前终端显示。 */
+int ttyclear(void);
+/* 获取指定位置的环境变量名，存在返回 1，结束返回 0。 */
+int environkey(unsigned int index, char* name, unsigned int size);

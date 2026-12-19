@@ -206,3 +206,46 @@ int miFsReadDirEntry(uint32_t dir_inode, uint32_t index, FsDirEntry* entry) {
     if (index >= inode.size / FS_DIR_ENTRY_SIZE) return 0;
     return fsReadEntry(dir_inode, index, entry) == 0 ? 1 : -1;
 }
+
+int miFsRename(const char* source, const char* destination) {
+    uint32_t from_parent, to_parent, inode_no, index, existing;
+    char from[FS_NAME_MAX], to[FS_NAME_MAX];
+    FsInode inode;
+    FsDirEntry entry;
+    if (miFsResolveParent(source, &from_parent, from) != 0 ||
+        miFsResolveParent(destination, &to_parent, to) != 0 ||
+        !strcmp(from, ".") || !strcmp(from, "..") ||
+        !strcmp(to, ".") || !strcmp(to, "..") ||
+        miFsLookupChild(from_parent, from, &inode_no, &index) != 0 ||
+        miFsReadInode(inode_no, &inode) != 0) return -1;
+    if (from_parent == to_parent && !strcmp(from, to)) return 0;
+    if (miFsLookupChild(to_parent, to, &existing, 0) == 0) return -1;
+    if (inode.type == FS_INODE_DIR) {
+        uint32_t ancestor = to_parent;
+        for (;;) {
+            FsInode parent;
+            if (ancestor == inode_no || miFsReadInode(ancestor, &parent) != 0 ||
+                parent.type != FS_INODE_DIR) return -1;
+            if (ancestor == 0) break;
+            if (parent.parent_inode == ancestor) return -1;
+            ancestor = parent.parent_inode;
+        }
+    }
+    if (from_parent == to_parent) {
+        if (fsReadEntry(from_parent, index, &entry) != 0) return -1;
+        memset(entry.name, 0, sizeof(entry.name));
+        memcpy(entry.name, to, strlen(to) + 1);
+        entry.name_len = strlen(to);
+        if (fsWriteEntry(from_parent, index, &entry) != 0) return -1;
+    } else {
+        if (miFsAddDirEntry(to_parent, to, inode_no, inode.type) != 0) return -1;
+        if (miFsRemoveDirEntry(from_parent, from) != 0) {
+            miFsRemoveDirEntry(to_parent, to);
+            return -1;
+        }
+    }
+    memset(inode.name, 0, sizeof(inode.name));
+    memcpy(inode.name, to, strlen(to) + 1);
+    inode.parent_inode = to_parent;
+    return miFsWriteInode(inode_no, &inode);
+}

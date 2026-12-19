@@ -2,6 +2,7 @@
 #include "user/lib/stdlib.h"
 #include "user/lib/threads.h"
 #include "user/lib/path.h"
+#include "user/lib/unistd.h"
 #include "abi/environment.h"
 #include "abi/exec.h"
 
@@ -93,6 +94,29 @@ static void executeLine(char* line) {
         }
         puts(value);
         puts("\n");
+        return;
+    }
+    if (line[0] == 'e' && line[1] == 'n' && line[2] == 'v' && !line[3]) {
+        char name[MI_ENV_NAME_SIZE];
+        for (unsigned int i = 0; i < MI_ENV_MAX_ENTRIES; i++) {
+            int result = environkey(i, name, sizeof(name));
+            if (result < 0) break;
+            if (result == 1) {
+                const char* value = getenv(name);
+                if (value) printf("%s=%s\n", name, value);
+            }
+        }
+        return;
+    }
+    if (line[0] == 'c' && line[1] == 'l' && line[2] == 'e' &&
+        line[3] == 'a' && line[4] == 'r' && !line[5]) {
+        ttyclear();
+        return;
+    }
+    if (line[0] == 'h' && line[1] == 'e' && line[2] == 'l' &&
+        line[3] == 'p' && !line[4]) {
+        puts("Builtins: cd pwd echo export env clear help\n"
+             "Programs: ls cat rm df mkdir touch rmdir cp mv wc head tail\n");
         return;
     }
     const char* argv[MI_EXEC_MAX_ARGS + 1];

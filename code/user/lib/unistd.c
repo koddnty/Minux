@@ -52,3 +52,15 @@ void exit(int status) {
 int creat(const char* path) {
     return open(path, O_WRONLY | O_CREAT | O_TRUNC);
 }
+
+int rename(const char* source, const char* destination) {
+    return syscall3(25, (unsigned int)source, (unsigned int)destination, 0);
+}
+
+int ttyclear(void) {
+    return syscall3(26, 0, 0, 0);
+}
+
+int environkey(unsigned int index, char* name, unsigned int size) {
+    return syscall3(27, index, (unsigned int)name, size);
+}

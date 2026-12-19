@@ -24,6 +24,9 @@ extern kernel_setenv
 extern kernel_readdir
 extern kernel_chdir
 extern kernel_getcwd
+extern kernel_rename
+extern kernel_clear
+extern kernel_environ
 extern kernel_df
 extern miCoreSbrk
 extern miCoreFork
@@ -95,7 +98,7 @@ kernel_write_entry:
 ; 系统调用表 ----------------------------------------
 [section .data]
 ; repair: 表项个数, syscall_entry 用它做越界检查(加新调用别忘了改这个数)
-SYSCALL_COUNT equ 25
+SYSCALL_COUNT equ 28
 
 syscall_table:
     dd syscall_exit
@@ -123,6 +126,9 @@ syscall_table:
     dd syscall_chdir
     dd syscall_getcwd
     dd syscall_df
+    dd syscall_rename
+    dd syscall_clear
+    dd syscall_environ
 
 
 ; fork: 把当前 syscall 现场指针传给内核, 返回值写回保存的 EAX
@@ -311,5 +317,27 @@ syscall_exit:
     mov dword [esp + 28], -1
     jmp syscall_return
 
+
+syscall_rename:
+    push ecx
+    push ebx
+    call kernel_rename
+    add esp, 8
+    mov [esp + 28], eax
+    jmp syscall_return
+
+syscall_clear:
+    call kernel_clear
+    mov [esp + 28], eax
+    jmp syscall_return
+
+syscall_environ:
+    push edx
+    push ecx
+    push ebx
+    call kernel_environ
+    add esp, 12
+    mov [esp + 28], eax
+    jmp syscall_return
 
 section .note.GNU-stack noalloc noexec nowrite progbits

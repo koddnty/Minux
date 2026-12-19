@@ -81,13 +81,15 @@ int DiskFile::close() {
 }
 
 File* miCoreOpenDiskFile(const char* path, int flags) {
-    const int allowed = O_ACCMODE | O_CREAT | O_TRUNC | O_APPEND;
+    const int allowed = O_ACCMODE | O_CREAT | O_TRUNC | O_APPEND | O_EXCL;
     int mode = flags & O_ACCMODE;
     if (!path || (flags & ~allowed) || mode == O_ACCMODE ||
         ((flags & (O_TRUNC | O_APPEND)) && mode == O_RDONLY)) return 0;
 
     uint32_t inode_no;
-    if (miFsLookupPath(path, &inode_no) != 0) {
+    if (miFsLookupPath(path, &inode_no) == 0) {
+        if (flags & O_EXCL) return 0;
+    } else {
         if (!(flags & O_CREAT) || miFsCreateFile(path, &inode_no) != 0) return 0;
     }
     FsInode inode;

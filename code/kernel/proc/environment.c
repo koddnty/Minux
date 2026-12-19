@@ -65,3 +65,14 @@ int kernel_setenv(const char* name, const char* value, int overwrite) {
     memcpy(available->value, value, length + 1);
     return 0;
 }
+
+int kernel_environ(unsigned int index, char* name, unsigned int size) {
+    ProcessControlBlock* process = miCoreCurrentProcess();
+    if (!process || !name || !size) return -1;
+    if (!process->environment || index >= MI_ENV_MAX_ENTRIES) return 0;
+    const char* key = process->environment->entries[index].name;
+    if (!*key) return 0;
+    if (strlen(key) >= size) return -1;
+    memcpy(name, key, strlen(key) + 1);
+    return 1;
+}

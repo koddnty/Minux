@@ -1,0 +1,171 @@
+{
+  "nodes": [
+    {
+      "id": "n000000000000001",
+      "type": "text",
+      "text": "**文件读取与写入**\n\n参考 code/kernel/io/fdTable.cpp、diskFile.cpp、code/minFs/fsTree.c",
+      "x": 0,
+      "y": -170,
+      "width": 760,
+      "height": 125,
+      "color": "4"
+    },
+    {
+      "id": "n000000000000002",
+      "type": "text",
+      "text": "用户调用 open(path, flags)",
+      "x": 0,
+      "y": 0,
+      "width": 480,
+      "height": 95,
+      "color": "4"
+    },
+    {
+      "id": "n000000000000003",
+      "type": "text",
+      "text": "解析路径，查找 inode",
+      "x": 0,
+      "y": 150,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000004",
+      "type": "text",
+      "text": "需要创建且文件不存在时创建文件",
+      "x": 0,
+      "y": 300,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000005",
+      "type": "text",
+      "text": "建立 DiskFile，安装到进程 FD 表",
+      "x": 0,
+      "y": 450,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000006",
+      "type": "text",
+      "text": "用户调用 read 或 write",
+      "x": 0,
+      "y": 600,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000007",
+      "type": "text",
+      "text": "按 FD 查找 File，检查访问模式",
+      "x": 0,
+      "y": 750,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000008",
+      "type": "text",
+      "text": "DiskFile 按 inode 和偏移读写",
+      "x": 0,
+      "y": 900,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000009",
+      "type": "text",
+      "text": "MinFs 查找数据块，执行磁盘读写",
+      "x": 0,
+      "y": 1050,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n00000000000000a",
+      "type": "text",
+      "text": "更新文件偏移，返回实际字节数",
+      "x": 0,
+      "y": 1200,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n00000000000000b",
+      "type": "text",
+      "text": "用户调用 close，释放描述符",
+      "x": 0,
+      "y": 1350,
+      "width": 480,
+      "height": 95,
+      "color": "4"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e000000000000001",
+      "fromNode": "n000000000000002",
+      "fromSide": "bottom",
+      "toNode": "n000000000000003",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000002",
+      "fromNode": "n000000000000003",
+      "fromSide": "bottom",
+      "toNode": "n000000000000004",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000003",
+      "fromNode": "n000000000000004",
+      "fromSide": "bottom",
+      "toNode": "n000000000000005",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000004",
+      "fromNode": "n000000000000005",
+      "fromSide": "bottom",
+      "toNode": "n000000000000006",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000005",
+      "fromNode": "n000000000000006",
+      "fromSide": "bottom",
+      "toNode": "n000000000000007",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000006",
+      "fromNode": "n000000000000007",
+      "fromSide": "bottom",
+      "toNode": "n000000000000008",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000007",
+      "fromNode": "n000000000000008",
+      "fromSide": "bottom",
+      "toNode": "n000000000000009",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000008",
+      "fromNode": "n000000000000009",
+      "fromSide": "bottom",
+      "toNode": "n00000000000000a",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000009",
+      "fromNode": "n00000000000000a",
+      "fromSide": "bottom",
+      "toNode": "n00000000000000b",
+      "toSide": "top"
+    }
+  ]
+}

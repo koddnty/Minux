@@ -250,3 +250,15 @@ extern "C" pid_t miCoreTtySetForeground(pid_t pid) {
 extern "C" pid_t miCoreTtyGetForeground(void) {
     return tty0_storage.getForeground();
 }
+
+extern "C" int kernel_rename(const char* source, const char* destination) {
+    char from[MI_PATH_SIZE], to[MI_PATH_SIZE];
+    if (miCoreResolvePath(source, from) != 0 ||
+        miCoreResolvePath(destination, to) != 0) return -1;
+    return miFsRename(from, to);
+}
+
+extern "C" int kernel_clear(void) {
+    tty0_storage.clear();
+    return 0;
+}

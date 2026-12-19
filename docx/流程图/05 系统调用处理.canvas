@@ -1,0 +1,198 @@
+{
+  "nodes": [
+    {
+      "id": "n000000000000001",
+      "type": "text",
+      "text": "**系统调用处理**\n\n参考 code/kernel/syscall/ksyscall.asm",
+      "x": 0,
+      "y": -170,
+      "width": 760,
+      "height": 125,
+      "color": "4"
+    },
+    {
+      "id": "n000000000000002",
+      "type": "text",
+      "text": "用户态执行 int 0x80",
+      "x": 0,
+      "y": 0,
+      "width": 480,
+      "height": 95,
+      "color": "4"
+    },
+    {
+      "id": "n000000000000003",
+      "type": "text",
+      "text": "CPU 根据特权级切换到内核栈并保存返回现场",
+      "x": 0,
+      "y": 150,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000004",
+      "type": "text",
+      "text": "入口保存段寄存器及通用寄存器",
+      "x": 0,
+      "y": 300,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000005",
+      "type": "text",
+      "text": "设置内核数据段，检查系统调用号",
+      "x": 0,
+      "y": 450,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000006",
+      "type": "text",
+      "text": "调用号有效？",
+      "x": 0,
+      "y": 600,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000007",
+      "type": "text",
+      "text": "通过系统调用表跳转到对应处理函数",
+      "x": 0,
+      "y": 750,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000008",
+      "type": "text",
+      "text": "处理函数读取参数并执行",
+      "x": 0,
+      "y": 900,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000009",
+      "type": "text",
+      "text": "将返回值写入保存的 EAX",
+      "x": 0,
+      "y": 1050,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n00000000000000a",
+      "type": "text",
+      "text": "检查进程退出请求，恢复寄存器",
+      "x": 0,
+      "y": 1200,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n00000000000000b",
+      "type": "text",
+      "text": "iretd 返回用户态",
+      "x": 0,
+      "y": 1350,
+      "width": 480,
+      "height": 95,
+      "color": "4"
+    },
+    {
+      "id": "n00000000000000c",
+      "type": "text",
+      "text": "写入返回值 -1",
+      "x": 590,
+      "y": 600,
+      "width": 260,
+      "height": 95,
+      "color": "1"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e000000000000001",
+      "fromNode": "n000000000000002",
+      "fromSide": "bottom",
+      "toNode": "n000000000000003",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000002",
+      "fromNode": "n000000000000003",
+      "fromSide": "bottom",
+      "toNode": "n000000000000004",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000003",
+      "fromNode": "n000000000000004",
+      "fromSide": "bottom",
+      "toNode": "n000000000000005",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000004",
+      "fromNode": "n000000000000005",
+      "fromSide": "bottom",
+      "toNode": "n000000000000006",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000005",
+      "fromNode": "n000000000000006",
+      "fromSide": "bottom",
+      "toNode": "n000000000000007",
+      "toSide": "top",
+      "label": "有效"
+    },
+    {
+      "id": "e000000000000006",
+      "fromNode": "n000000000000007",
+      "fromSide": "bottom",
+      "toNode": "n000000000000008",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000007",
+      "fromNode": "n000000000000008",
+      "fromSide": "bottom",
+      "toNode": "n000000000000009",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000008",
+      "fromNode": "n000000000000009",
+      "fromSide": "bottom",
+      "toNode": "n00000000000000a",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000009",
+      "fromNode": "n00000000000000a",
+      "fromSide": "bottom",
+      "toNode": "n00000000000000b",
+      "toSide": "top"
+    },
+    {
+      "id": "e00000000000000a",
+      "fromNode": "n000000000000006",
+      "fromSide": "right",
+      "toNode": "n00000000000000c",
+      "toSide": "left",
+      "label": "无效"
+    },
+    {
+      "id": "e00000000000000b",
+      "fromNode": "n00000000000000c",
+      "fromSide": "right",
+      "toNode": "n00000000000000a",
+      "toSide": "right",
+      "label": "返回路径"
+    }
+  ]
+}

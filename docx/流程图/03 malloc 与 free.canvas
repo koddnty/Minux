@@ -1,0 +1,225 @@
+{
+  "nodes": [
+    {
+      "id": "n000000000000001",
+      "type": "text",
+      "text": "**用户态 malloc 与 free**\n\n参考 code/user/lib/malloc.c、code/kernel/memory/userHeap.c",
+      "x": 0,
+      "y": -170,
+      "width": 760,
+      "height": 125,
+      "color": "4"
+    },
+    {
+      "id": "n000000000000002",
+      "type": "text",
+      "text": "malloc(size)",
+      "x": 0,
+      "y": 0,
+      "width": 480,
+      "height": 95,
+      "color": "4"
+    },
+    {
+      "id": "n000000000000003",
+      "type": "text",
+      "text": "检查大小并按要求对齐",
+      "x": 0,
+      "y": 150,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000004",
+      "type": "text",
+      "text": "遍历堆块链表，寻找足够大的空闲块",
+      "x": 0,
+      "y": 300,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000005",
+      "type": "text",
+      "text": "找到合适块？",
+      "x": 0,
+      "y": 450,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000006",
+      "type": "text",
+      "text": "未找到时通过 sbrk 扩展堆",
+      "x": 0,
+      "y": 600,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000007",
+      "type": "text",
+      "text": "拆分可用块并标记为占用",
+      "x": 0,
+      "y": 750,
+      "width": 480,
+      "height": 95
+    },
+    {
+      "id": "n000000000000008",
+      "type": "text",
+      "text": "返回数据区指针",
+      "x": 0,
+      "y": 900,
+      "width": 480,
+      "height": 95,
+      "color": "4"
+    },
+    {
+      "id": "n000000000000009",
+      "type": "text",
+      "text": "扩展失败时返回空指针",
+      "x": 590,
+      "y": 600,
+      "width": 270,
+      "height": 95,
+      "color": "1"
+    },
+    {
+      "id": "n00000000000000a",
+      "type": "text",
+      "text": "free(ptr)",
+      "x": 1020,
+      "y": 0,
+      "width": 390,
+      "height": 95,
+      "color": "4"
+    },
+    {
+      "id": "n00000000000000b",
+      "type": "text",
+      "text": "检查指针对应的堆块",
+      "x": 1020,
+      "y": 150,
+      "width": 390,
+      "height": 95
+    },
+    {
+      "id": "n00000000000000c",
+      "type": "text",
+      "text": "标记空闲，合并相邻空闲块",
+      "x": 1020,
+      "y": 300,
+      "width": 390,
+      "height": 95
+    },
+    {
+      "id": "n00000000000000d",
+      "type": "text",
+      "text": "若位于堆尾，尝试用负 sbrk 收缩",
+      "x": 1020,
+      "y": 450,
+      "width": 390,
+      "height": 95
+    },
+    {
+      "id": "n00000000000000e",
+      "type": "text",
+      "text": "结束",
+      "x": 1020,
+      "y": 600,
+      "width": 390,
+      "height": 95,
+      "color": "4"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e000000000000001",
+      "fromNode": "n000000000000002",
+      "fromSide": "bottom",
+      "toNode": "n000000000000003",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000002",
+      "fromNode": "n000000000000003",
+      "fromSide": "bottom",
+      "toNode": "n000000000000004",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000003",
+      "fromNode": "n000000000000004",
+      "fromSide": "bottom",
+      "toNode": "n000000000000005",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000005",
+      "fromNode": "n000000000000006",
+      "fromSide": "bottom",
+      "toNode": "n000000000000007",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000006",
+      "fromNode": "n000000000000007",
+      "fromSide": "bottom",
+      "toNode": "n000000000000008",
+      "toSide": "top"
+    },
+    {
+      "id": "e000000000000007",
+      "fromNode": "n000000000000005",
+      "fromSide": "right",
+      "toNode": "n000000000000007",
+      "toSide": "right",
+      "label": "是"
+    },
+    {
+      "id": "e000000000000008",
+      "fromNode": "n000000000000005",
+      "fromSide": "bottom",
+      "toNode": "n000000000000006",
+      "toSide": "top",
+      "label": "否"
+    },
+    {
+      "id": "e000000000000008",
+      "fromNode": "n000000000000006",
+      "fromSide": "right",
+      "toNode": "n000000000000009",
+      "toSide": "left",
+      "label": "失败"
+    },
+    {
+      "id": "e000000000000009",
+      "fromNode": "n00000000000000a",
+      "fromSide": "bottom",
+      "toNode": "n00000000000000b",
+      "toSide": "top"
+    },
+    {
+      "id": "e00000000000000a",
+      "fromNode": "n00000000000000b",
+      "fromSide": "bottom",
+      "toNode": "n00000000000000c",
+      "toSide": "top"
+    },
+    {
+      "id": "e00000000000000b",
+      "fromNode": "n00000000000000c",
+      "fromSide": "bottom",
+      "toNode": "n00000000000000d",
+      "toSide": "top"
+    },
+    {
+      "id": "e00000000000000c",
+      "fromNode": "n00000000000000d",
+      "fromSide": "bottom",
+      "toNode": "n00000000000000e",
+      "toSide": "top"
+    }
+  ]
+}

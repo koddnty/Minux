@@ -79,3 +79,6 @@ int miFsReadDirectory(uint32_t dir_inode, FsDirEntry* entries,
 
 /* 按下标读取目录项，成功返回 1，结束返回 0，失败返回 -1。 */
 int miFsReadDirEntry(uint32_t dir_inode, uint32_t index, FsDirEntry* entry);
+
+/* 移动或重命名目录项，不覆盖已有目标。 */
+int miFsRename(const char* source, const char* destination);
