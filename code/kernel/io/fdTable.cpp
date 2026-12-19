@@ -2,6 +2,9 @@
 #include "fdTable.h"
 
 #include "kernel/base.h"
+extern "C" {
+#include "minFs/fsTree.h"
+}
 #include "kernel/proc/kfork.h"
 #include "tty.h"
 #include "diskFile.h"
@@ -206,4 +209,49 @@ extern "C" void miConsoleClear(void) {
 
 extern "C" void miConsoleScroll(uint32_t count) {
     tty0_storage.page(count > 0x7fffffffU ? 0x7fffffff : (int32_t)count);
+}
+
+// 复制绝对路径并检查长度。
+static int copyFsPath(const char* path, char (&name)[256]) {
+    if (!path || path[0] != '/') return -1;
+    for (uint32_t i = 0; i < sizeof(name); i++) {
+        name[i] = path[i];
+        if (!name[i]) return 0;
+    }
+    return -1;
+}
+
+extern "C" int kernel_mkdir(const char* path) {
+    char name[256];
+    if (copyFsPath(path, name) != 0) return -1;
+    int slash = -1;
+    for (int i = 0; name[i]; i++) if (name[i] == '/') slash = i;
+    if (slash < 0 || !name[slash + 1]) return -1;
+    char* child = name + slash + 1;
+    if ((child[0] == '.' && !child[1]) ||
+        (child[0] == '.' && child[1] == '.' && !child[2])) return -1;
+    char parent[256];
+    for (int i = 0; i < slash; i++) parent[i] = name[i];
+    if (slash == 0) parent[slash++] = '/';
+    parent[slash] = 0;
+    return miCoreMakeDir(parent, child);
+}
+
+static int deleteFsPath(const char* path, uint16_t type) {
+    char name[256];
+    uint32_t inode_no;
+    FsInode inode;
+    if (copyFsPath(path, name) != 0 ||
+        miFsLookupPath(name, &inode_no) != 0 ||
+        miFsReadInode(inode_no, &inode) != 0 || inode.type != type ||
+        miCoreDiskFileIsOpen(inode_no)) return -1;
+    return miCoreDelete(name);
+}
+
+extern "C" int kernel_unlink(const char* path) {
+    return deleteFsPath(path, FS_INODE_FILE);
+}
+
+extern "C" int kernel_rmdir(const char* path) {
+    return deleteFsPath(path, FS_INODE_DIR);
 }

@@ -7,9 +7,14 @@ extern "C" {
 #include "minFs/fsTree.h"
 }
 
+class DiskFile;
+static DiskFile* open_files;
+
 class DiskFile : public File {
 public:
-    DiskFile(uint32_t inode, int flags) : inode_(inode), flags_(flags), offset_(0) {}
+    DiskFile(uint32_t inode, int flags) : inode_(inode), flags_(flags), offset_(0), next_(open_files) { open_files = this; }
+    bool matches(uint32_t inode) const { return inode_ == inode; }
+    DiskFile* next() const { return next_; }
     int read(void* buffer, uint32_t size) override;
     int write(const void* buffer, uint32_t size) override;
     int seek(int offset, int whence) override;
@@ -19,6 +24,7 @@ private:
     uint32_t inode_;
     int flags_;
     uint32_t offset_;
+    DiskFile* next_;
 };
 
 int DiskFile::read(void* buffer, uint32_t size) {
@@ -54,7 +60,22 @@ int DiskFile::seek(int offset, int whence) {
     return (int)offset_;
 }
 
+bool miCoreDiskFileIsOpen(uint32_t inode) {
+    for (DiskFile* file = open_files; file; file = file->next())
+        if (file->matches(inode)) return true;
+    return false;
+}
+
 int DiskFile::close() {
+    if (open_files == this) open_files = next_;
+    else {
+        for (DiskFile* file = open_files; file; file = file->next_) {
+            if (file->next_ == this) {
+                file->next_ = next_;
+                break;
+            }
+        }
+    }
     kfree(this);
     return 0;
 }

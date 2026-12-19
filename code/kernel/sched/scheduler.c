@@ -9,7 +9,8 @@ typedef enum SchedulerTaskState {
     TASK_UNUSED = 0,
     TASK_READY,
     TASK_RUNNING,
-    TASK_BLOCKED
+    TASK_BLOCKED,
+    TASK_ZOMBIE
 } SchedulerTaskState;
 
 static pid_t ready_queue[MAX_PROCESS_COUNT];                // 就绪任务队列
@@ -36,6 +37,7 @@ static void miCoreSchedulerUnlock(uint32_t flags) {
 static uint32_t idle_stack[CORE_STACK_SIZE / sizeof(uint32_t)]
     __attribute__((aligned(16)));
 static uint32_t idle_context_esp;
+static uint32_t idle_page_directory;
 
 static void miCoreIdleTask(void) {
     for (;;) {
@@ -90,7 +92,7 @@ static int miCoreSwitchToNextTask(pid_t next_pid) {
 
     if (next_pid == SCHEDULER_IDLE_PID) {
         next_context = idle_context_esp;
-        next_page_directory = miCoreGetCR3();
+        next_page_directory = idle_page_directory;
         next_kernel_stack = (uint32_t)(idle_stack +
             CORE_STACK_SIZE / sizeof(uint32_t));
     } else {
@@ -125,6 +127,7 @@ void miCoreSchedulerInitialize(void) {
     ready_count = 0;
     scheduler_ticks = 0;
     scheduler_started = 0;
+    idle_page_directory = miCoreGetCR3();
     miCoreInitializeIdleContext();
 }
 
@@ -253,6 +256,25 @@ int miCoreSchedulerStart(void) {
     return miCoreSwitchProcess(next_pid);
 }
 
+void miCoreSchedulerExit(int status) {
+    uint32_t flags = miCoreSchedulerLock();
+    pid_t current = miCoreGetPid();
+    (void)status;
+
+    if (!scheduler_started || current < 0 || task_states[current] != TASK_RUNNING) {
+        miCoreSchedulerUnlock(flags);
+        return;
+    }
+
+    // 切换后由时钟中断回收当前进程。
+    task_states[current] = TASK_ZOMBIE;
+    pid_t next = miCoreReadyQueuePop();
+    if (next < 0) next = SCHEDULER_IDLE_PID;
+    else task_states[next] = TASK_RUNNING;
+    miCoreSwitchToNextTask(next);
+    for (;;) asm volatile("cli; hlt");
+}
+
 void miCoreSchedulerOnTimer(void) {
     pid_t current_pid;
     pid_t next_pid;
@@ -260,6 +282,12 @@ void miCoreSchedulerOnTimer(void) {
     scheduler_ticks++;
     if (!scheduler_started) {
         return;
+    }
+
+    // 已切离退出进程的栈和页目录后才释放资源。
+    for (pid_t pid = 0; pid < MAX_PROCESS_COUNT; pid++) {
+        if (task_states[pid] == TASK_ZOMBIE && miCoreCleanProcess(pid) == 0)
+            task_states[pid] = TASK_UNUSED;
     }
 
     current_pid = miCoreGetPid();

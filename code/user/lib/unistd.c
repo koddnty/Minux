@@ -31,3 +31,24 @@ int lseek(int fd, int offset, int whence) {
 void* sbrk(int increment) {
     return (void*)syscall3(9, increment, 0, 0);
 }
+
+int mkdir(const char* path) {
+    return syscall3(10, (unsigned int)path, 0, 0);
+}
+
+int unlink(const char* path) {
+    return syscall3(11, (unsigned int)path, 0, 0);
+}
+
+int rmdir(const char* path) {
+    return syscall3(12, (unsigned int)path, 0, 0);
+}
+
+void exit(int status) {
+    syscall3(0, status, 0, 0);
+    for (;;) {}
+}
+
+int creat(const char* path) {
+    return open(path, O_WRONLY | O_CREAT | O_TRUNC);
+}

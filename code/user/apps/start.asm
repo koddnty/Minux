@@ -15,7 +15,7 @@ _start:
     and esp, 0xFFFFFFF0
     call main
 
-    xor ebx, ebx
+    mov ebx, eax
     xor eax, eax
     int 0x80
 
