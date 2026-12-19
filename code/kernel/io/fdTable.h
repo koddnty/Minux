@@ -18,6 +18,10 @@ public:
     int install(uint32_t fd, File* file);
     /* 查询文件描述符对应的文件对象。 */
     File* get(uint32_t fd) const;
+    /* 查找最小的空闲描述符。 */
+    int available() const;
+    /* 关闭指定描述符。 */
+    int close(uint32_t fd);
 
     /**
      * @brief 复制父进程的文件描述符表。

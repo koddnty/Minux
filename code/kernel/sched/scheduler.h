@@ -30,7 +30,10 @@ void miCoreWaitQueueInitialize(SchedulerWaitQueue* queue);
  */
 int miCoreSchedulerBlock(SchedulerWaitQueue* queue);
 
-/* 将队列中的等待进程移到就绪队列。 */
+/* 唤醒队首等待进程。 */
+void miCoreSchedulerWakeOne(SchedulerWaitQueue* queue);
+
+/* 唤醒队列中的全部等待进程。 */
 void miCoreSchedulerWakeAll(SchedulerWaitQueue* queue);
 
 /* 从调度队列移除已停止的进程。 */

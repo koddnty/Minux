@@ -10,6 +10,8 @@ public:
     virtual int read(void* buffer, uint32_t size);
     /* 默认拒绝写入。 */
     virtual int write(const void* buffer, uint32_t size);
+    /* 修改文件偏移。 */
+    virtual int seek(int offset, int whence);
     /* 关闭文件对象。 */
     virtual int close();
 

@@ -176,6 +176,7 @@ int Tty::read(void* buffer, uint32_t size) {
         output[count++] = input_[head_];
         head_ = (head_ + 1) % MI_TTY_INPUT_CAPACITY;
     }
+    if (head_ != tail_) miCoreSchedulerWakeOne(&read_waiters_);
     asm volatile("pushl %0; popfl" : : "r"(flags) : "memory", "cc");
     return (int)count;
 }
@@ -192,7 +193,7 @@ void Tty::input(char c) {
         input_[tail_] = c;
         tail_ = next;
         if (echo_) write(&c, 1);
-        miCoreSchedulerWakeAll(&read_waiters_);
+        miCoreSchedulerWakeOne(&read_waiters_);
     }
     asm volatile("pushl %0; popfl" : : "r"(flags) : "memory", "cc");
 }

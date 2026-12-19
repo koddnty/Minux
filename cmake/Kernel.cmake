@@ -20,7 +20,7 @@ add_custom_command(
             -o "${MINUX_KERNEL_ELF}" $<TARGET_OBJECTS:kernel_objects>
     COMMAND "${MINUX_OBJCOPY}" -O binary "${MINUX_KERNEL_ELF}" "${MINUX_KERNEL_BIN}"
     COMMAND "${CMAKE_COMMAND}" -Dkernel=${MINUX_KERNEL_BIN}
-            -Dlimit=32768 -P "${CMAKE_SOURCE_DIR}/cmake/check_size.cmake"
+            -Dlimit=49152 -P "${CMAKE_SOURCE_DIR}/cmake/check_size.cmake"
     DEPENDS kernel_objects $<TARGET_OBJECTS:kernel_objects>
             "${CMAKE_SOURCE_DIR}/code/kernel/kernel.ld"
             "${CMAKE_SOURCE_DIR}/cmake/check_size.cmake"

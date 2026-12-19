@@ -32,12 +32,17 @@ int miCoreFormatFileSystem(uint32_t total_blocks) {
 
 int miCoreReadFile(const char* path, void* buffer,
                    uint32_t offset, uint32_t buffer_size) {
-    FsInode inode;
     uint32_t inode_no;
+    if (miFsLookupPath(path, &inode_no) != 0) return -1;
+    return miFsReadFileAt(inode_no, buffer, offset, buffer_size);
+}
+
+int miFsReadFileAt(uint32_t inode_no, void* buffer, uint32_t offset, uint32_t buffer_size) {
+    FsInode inode;
     uint32_t remaining;
     uint32_t copied = 0;
 
-    if (buffer == 0 || miFsLookupPath(path, &inode_no) != 0 ||
+    if ((buffer == 0 && buffer_size) ||
         !fsCheckInode(inode_no, &inode) || inode.type != FS_INODE_FILE) return -1;
     if (offset >= inode.size || buffer_size == 0) return 0;
 
@@ -55,6 +60,61 @@ int miCoreReadFile(const char* path, void* buffer,
             block == FS_NULL_BLOCK || miFsReadBlock(block, data) != 0) return -1;
         memcpy((uint8_t*)buffer + copied, data + inside, chunk);
         copied += chunk;
+    }
+    return (int)copied;
+}
+
+int miFsCreateFile(const char* path, uint32_t* inode_no) {
+    uint32_t parent;
+    char name[FS_NAME_MAX];
+    FsInode inode, dir;
+    if (!inode_no || miFsResolveParent(path, &parent, name) != 0 ||
+        !fsCheckInode(parent, &dir) || dir.type != FS_INODE_DIR ||
+        miFsLookupChild(parent, name, inode_no, 0) == 0) return -1;
+    uint32_t number = miFsAllocInode();
+    if (number == FS_INVALID_INODE) return -1;
+    fsInitInode(&inode, FS_INODE_FILE, name, parent);
+    if (miFsWriteInode(number, &inode) != 0 ||
+        miFsAddDirEntry(parent, name, number, FS_INODE_FILE) != 0) {
+        miFsFreeInode(number);
+        return -1;
+    }
+    *inode_no = number;
+    return 0;
+}
+
+int miFsTruncateFile(uint32_t inode_no) {
+    FsInode inode;
+    if (!fsCheckInode(inode_no, &inode) || inode.type != FS_INODE_FILE ||
+        miFsInodeTrim(&inode, 0) != 0) return -1;
+    return miFsWriteInode(inode_no, &inode);
+}
+
+int miFsWriteFileAt(uint32_t inode_no, const void* buffer, uint32_t offset, uint32_t size) {
+    FsInode inode;
+    uint32_t copied = 0;
+    if ((size && !buffer) || offset > 0x7fffffffu || size > 0x7fffffffu - offset ||
+        !fsCheckInode(inode_no, &inode) || inode.type != FS_INODE_FILE) return -1;
+    if (!size) return 0;
+    uint32_t pos = offset > inode.size ? inode.size : offset;
+    while (copied < size) {
+        uint32_t block, inside = pos % FS_BLOCK_SIZE;
+        uint32_t chunk = FS_BLOCK_SIZE - inside;
+        uint8_t data[FS_BLOCK_SIZE];
+        if (pos < offset) {
+            if (chunk > offset - pos) chunk = offset - pos;
+        } else if (chunk > size - copied) chunk = size - copied;
+        if (miFsInodeGetBlock(&inode, pos / FS_BLOCK_SIZE, 1, &block) != 0 ||
+            !block || miFsReadBlock(block, data) != 0) return copied ? (int)copied : -1;
+        if (pos < offset) memset(data + inside, 0, chunk);
+        else {
+            memcpy(data + inside, (const uint8_t*)buffer + copied, chunk);
+            copied += chunk;
+        }
+        if (miFsWriteBlock(block, data) != 0) return -1;
+        pos += chunk;
+        if (pos > inode.size) inode.size = pos;
+        if (miFsWriteInode(inode_no, &inode) != 0) return -1;
     }
     return (int)copied;
 }

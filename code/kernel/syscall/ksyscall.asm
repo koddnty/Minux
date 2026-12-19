@@ -5,6 +5,9 @@ global syscall_return
 extern SelectorKernelData32
 extern kernel_write
 extern kernel_read
+extern kernel_open
+extern kernel_close
+extern kernel_lseek
 extern miCoreFork
 extern miCoreExec
 extern miCoreGetPid
@@ -73,7 +76,7 @@ kernel_write_entry:
 ; 系统调用表 ----------------------------------------
 [section .data]
 ; repair: 表项个数, syscall_entry 用它做越界检查(加新调用别忘了改这个数)
-SYSCALL_COUNT equ 6
+SYSCALL_COUNT equ 9
 
 syscall_table:
     dd syscall_exit
@@ -82,10 +85,37 @@ syscall_table:
     dd syscall_exec                         ; 加载并执行
     dd syscall_get_pid                      ; 获取当前 pid
     dd kernel_read_entry
+    dd kernel_open_entry
+    dd kernel_close_entry
+    dd kernel_lseek_entry
 
 
 ; fork: 把当前 syscall 现场指针传给内核, 返回值写回保存的 EAX
 [section .text]
+kernel_open_entry:
+    push ecx
+    push ebx
+    call kernel_open
+    add esp, 8
+    mov [esp + 28], eax
+    jmp syscall_return
+
+kernel_close_entry:
+    push ebx
+    call kernel_close
+    add esp, 4
+    mov [esp + 28], eax
+    jmp syscall_return
+
+kernel_lseek_entry:
+    push edx
+    push ecx
+    push ebx
+    call kernel_lseek
+    add esp, 12
+    mov [esp + 28], eax
+    jmp syscall_return
+
 kernel_read_entry:
     push edx
     push ecx

@@ -159,17 +159,33 @@ int miCoreSchedulerBlock(SchedulerWaitQueue* queue) {
     return 0;
 }
 
-void miCoreSchedulerWakeAll(SchedulerWaitQueue* queue) {
-    if (!queue) return;
-    uint32_t flags = miCoreSchedulerLock();
+static int miCoreWakeWaiter(SchedulerWaitQueue* queue) {
     while (queue->head >= 0) {
         pid_t pid = queue->head;
         queue->head = wait_next[pid];
+        if (queue->head < 0) queue->tail = -1;
         wait_next[pid] = -1;
         wait_owner[pid] = 0;
-        if (task_states[pid] == TASK_BLOCKED) miCoreReadyQueuePush(pid);
+        if (task_states[pid] == TASK_BLOCKED) {
+            miCoreReadyQueuePush(pid);
+            return 1;
+        }
     }
     queue->tail = -1;
+    return 0;
+}
+
+void miCoreSchedulerWakeOne(SchedulerWaitQueue* queue) {
+    if (!queue) return;
+    uint32_t flags = miCoreSchedulerLock();
+    miCoreWakeWaiter(queue);
+    miCoreSchedulerUnlock(flags);
+}
+
+void miCoreSchedulerWakeAll(SchedulerWaitQueue* queue) {
+    if (!queue) return;
+    uint32_t flags = miCoreSchedulerLock();
+    while (miCoreWakeWaiter(queue)) {}
     miCoreSchedulerUnlock(flags);
 }
 

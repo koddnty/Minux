@@ -4,6 +4,7 @@
 #include "kernel/base.h"
 #include "kernel/proc/kfork.h"
 #include "tty.h"
+#include "diskFile.h"
 
 static ProcessFileTable process_file_tables[MAX_PROCESS_COUNT];
 static Tty tty0_storage;
@@ -38,6 +39,20 @@ File* ProcessFileTable::get(uint32_t fd) const {
     }
 
     return entries_[fd];
+}
+
+int ProcessFileTable::available() const {
+    for (uint32_t fd = 0; fd < MI_PROCESS_MAX_FD; fd++)
+        if (!entries_[fd]) return (int)fd;
+    return -1;
+}
+
+int ProcessFileTable::close(uint32_t fd) {
+    File* file = get(fd);
+    if (!file) return -1;
+    entries_[fd] = 0;
+    file->release();
+    return 0;
 }
 
 void ProcessFileTable::inherit(const ProcessFileTable& parent) {
@@ -148,6 +163,37 @@ extern "C" int kernel_read(int fd, void* buffer, uint32_t size) {
     ProcessControlBlock* process = miCoreCurrentProcess();
     if (process == 0) return -1;
     return miCoreFileRead(process->file_table, fd, buffer, size);
+}
+
+extern "C" int kernel_open(const char* path, int flags) {
+    ProcessControlBlock* process = miCoreCurrentProcess();
+    if (!process || !path) return -1;
+    ProcessFileTable* table = (ProcessFileTable*)process->file_table;
+    int fd = table->available();
+    if (fd < 0) return -1;
+    char name[256];
+    uint32_t i = 0;
+    while (i < sizeof(name) - 1 && path[i]) {
+        name[i] = path[i];
+        i++;
+    }
+    if (path[i]) return -1;
+    name[i] = 0;
+    File* file = miCoreOpenDiskFile(name, flags);
+    return file ? table->install((uint32_t)fd, file) : -1;
+}
+
+extern "C" int kernel_close(int fd) {
+    ProcessControlBlock* process = miCoreCurrentProcess();
+    return !process || fd < 0 ? -1 :
+        ((ProcessFileTable*)process->file_table)->close((uint32_t)fd);
+}
+
+extern "C" int kernel_lseek(int fd, int offset, int whence) {
+    ProcessControlBlock* process = miCoreCurrentProcess();
+    if (!process || fd < 0) return -1;
+    File* file = ((ProcessFileTable*)process->file_table)->get((uint32_t)fd);
+    return file ? file->seek(offset, whence) : -1;
 }
 
 extern "C" void miConsolePutChar(char c) {

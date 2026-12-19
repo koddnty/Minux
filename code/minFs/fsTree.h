@@ -4,6 +4,18 @@
 
 #include "fsDirectory.h"
 
+/* 按 inode 和偏移读取普通文件。 */
+int miFsReadFileAt(uint32_t inode_no, void* buffer, uint32_t offset, uint32_t size);
+
+/* 按 inode 和偏移写入普通文件，间隙填零。 */
+int miFsWriteFileAt(uint32_t inode_no, const void* buffer, uint32_t offset, uint32_t size);
+
+/* 创建空的普通文件。 */
+int miFsCreateFile(const char* path, uint32_t* inode_no);
+
+/* 截断普通文件。 */
+int miFsTruncateFile(uint32_t inode_no);
+
 /**
  * @brief 挂载已有文件系统。
  * @return 成功返回 0，失败返回 -1。
