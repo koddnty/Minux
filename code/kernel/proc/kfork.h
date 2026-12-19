@@ -40,6 +40,9 @@ typedef struct ProcessMemoryPartition {
 typedef struct ProcessControlBlock {
     pid_t pid;          // 进程pid
     pid_t parent_pid;    // 父进程 PID，-1 表示无父进程
+    pid_t pgid;          // 进程组编号
+    int execed;          // 是否已成功执行新程序
+    int ignore_sigint;   // 是否忽略 SIGINT
     int exit_status;     // 退出码
     int exit_requested;  // 前台中断退出请求
     ProcessMemoryPartition pmpa;      // 进程内存分区

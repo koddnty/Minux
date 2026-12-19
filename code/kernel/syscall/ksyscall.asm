@@ -13,6 +13,11 @@ extern kernel_unlink
 extern kernel_rmdir
 extern miCoreSchedulerExit
 extern miCoreWaitPid
+extern miCoreSetPgid
+extern miCoreGetPgid
+extern miCoreSetForegroundGroup
+extern miCoreGetForegroundGroup
+extern miCoreSetSigintIgnore
 extern miCoreCheckExitRequest
 extern miCoreSbrk
 extern miCoreFork
@@ -84,7 +89,7 @@ kernel_write_entry:
 ; 系统调用表 ----------------------------------------
 [section .data]
 ; repair: 表项个数, syscall_entry 用它做越界检查(加新调用别忘了改这个数)
-SYSCALL_COUNT equ 14
+SYSCALL_COUNT equ 19
 
 syscall_table:
     dd syscall_exit
@@ -101,6 +106,11 @@ syscall_table:
     dd syscall_unlink
     dd syscall_rmdir
     dd syscall_waitpid
+    dd syscall_setpgid
+    dd syscall_getpgid
+    dd syscall_tcsetpgrp
+    dd syscall_tcgetpgrp
+    dd syscall_sigintignore
 
 
 ; fork: 把当前 syscall 现场指针传给内核, 返回值写回保存的 EAX
@@ -194,6 +204,40 @@ syscall_rmdir:
 syscall_waitpid:
     push ebx
     call miCoreWaitPid
+    add esp, 4
+    mov [esp + 28], eax
+    jmp syscall_return
+
+syscall_setpgid:
+    push ecx
+    push ebx
+    call miCoreSetPgid
+    add esp, 8
+    mov [esp + 28], eax
+    jmp syscall_return
+
+syscall_getpgid:
+    push ebx
+    call miCoreGetPgid
+    add esp, 4
+    mov [esp + 28], eax
+    jmp syscall_return
+
+syscall_tcsetpgrp:
+    push ebx
+    call miCoreSetForegroundGroup
+    add esp, 4
+    mov [esp + 28], eax
+    jmp syscall_return
+
+syscall_tcgetpgrp:
+    call miCoreGetForegroundGroup
+    mov [esp + 28], eax
+    jmp syscall_return
+
+syscall_sigintignore:
+    push ebx
+    call miCoreSetSigintIgnore
     add esp, 4
     mov [esp + 28], eax
     jmp syscall_return

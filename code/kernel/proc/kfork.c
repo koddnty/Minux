@@ -39,7 +39,11 @@ static void miCoreInitProcessContext(ProcessControlBlock* pcb) {
 // 只分配 PCB/页目录/内核栈, 不初始化第一次运行的 bootstrap 上下文
 static pid_t miCoreCreateProcessRaw(void) {
     for (pid_t pid = 0; pid < MAX_PROCESS_COUNT; pid++) {
-        if (process_used[pid]) {
+        int group_in_use = 0;
+        for (pid_t i = 0; i < MAX_PROCESS_COUNT; i++) {
+            if (process_used[i] && process_pcb[i].pgid == pid) group_in_use = 1;
+        }
+        if (process_used[pid] || group_in_use) {
             continue;
         }
 
@@ -60,6 +64,7 @@ static pid_t miCoreCreateProcessRaw(void) {
 
         memset(pcb, 0, sizeof(*pcb));
         pcb->pid = pid;
+        pcb->pgid = pid;
         pcb->parent_pid = -1;
         pcb->phys_page_directory = pd_phys;
         pcb->page_directory = pd_virt;
@@ -181,6 +186,8 @@ pid_t miCoreFork(uint32_t* parent_frame) {
 
     ProcessControlBlock* child = &process_pcb[child_pid];
     child->parent_pid = parent->pid;
+    child->pgid = parent->pgid;
+    child->ignore_sigint = parent->ignore_sigint;
 
     if (miCoreCloneFileTable(parent->file_table, child->file_table) != 0) {
         miCoreCleanProcess(child_pid);
@@ -481,6 +488,7 @@ pid_t miCoreExec(const char* path) {
         return -1;
     }
 
+    current->execed = 1;
     current->phys_page_directory = new_pd_phys;
     current->page_directory = new_pd_virt;
     current->pmpa.begin_of_user_heap = BEGIN_OF_USER_HEAP;

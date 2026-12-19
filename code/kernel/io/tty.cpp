@@ -5,6 +5,7 @@ extern "C" {
 }
 
 extern "C" char miCoreTtyTranslateKey(KeyEvent event);
+#include "kernel/proc/kfork.h"
 
 void Tty::focus() {
     if (console_) console_->focusTty(this);
@@ -14,15 +15,16 @@ void Tty::blur() {
     if (console_) console_->blurTty(this);
 }
 
-pid_t Tty::setForeground(pid_t pid) {
-    pid_t previous = foreground_pid_;
-    foreground_pid_ = pid;
+pid_t Tty::setForeground(pid_t pgid) {
+    pid_t previous = foreground_pgid_;
+    foreground_pgid_ = pgid;
+    miCoreSchedulerWakeAll(&read_waiters_);
     return previous;
 }
 
 void Tty::handleKeyEvent(KeyEvent event) {
     if (event.pressed && (event.modifiers & KEY_MOD_CTRL) && event.key == 0x2e) {
-        miCoreRequestExit(foreground_pid_);
+        miCoreSignalGroup(foreground_pgid_);
         return;
     }
     if (event.pressed && (event.modifiers & KEY_MOD_SHIFT)) {
@@ -170,7 +172,7 @@ int Tty::read(void* buffer, uint32_t size) {
     uint32_t flags;
     asm volatile("pushfl; popl %0; cli" : "=r"(flags) : : "memory");
     // 检查输入和加入等待队列时保持中断关闭。
-    while (input_ && head_ == tail_) {
+    while (input_ && (head_ == tail_ || miCoreGetPgid(0) != foreground_pgid_)) {
         if (miCoreSchedulerBlock(&read_waiters_) != 0) {
             asm volatile("pushl %0; popfl" : : "r"(flags) : "memory", "cc");
             return -1;
@@ -186,7 +188,7 @@ int Tty::read(void* buffer, uint32_t size) {
         output[count++] = input_[head_];
         head_ = (head_ + 1) % MI_TTY_INPUT_CAPACITY;
     }
-    if (head_ != tail_) miCoreSchedulerWakeOne(&read_waiters_);
+    if (head_ != tail_) miCoreSchedulerWakeAll(&read_waiters_);
     asm volatile("pushl %0; popfl" : : "r"(flags) : "memory", "cc");
     return (int)count;
 }
@@ -203,7 +205,7 @@ void Tty::input(char c) {
         input_[tail_] = c;
         tail_ = next;
         if (echo_) write(&c, 1);
-        miCoreSchedulerWakeOne(&read_waiters_);
+        miCoreSchedulerWakeAll(&read_waiters_);
     }
     asm volatile("pushl %0; popfl" : : "r"(flags) : "memory", "cc");
 }

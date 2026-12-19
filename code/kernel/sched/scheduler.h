@@ -53,8 +53,18 @@ void miCoreSchedulerExit(int status);
 
 /* 等待指定子进程，返回退出码，失败返回 -1。 */
 int miCoreWaitPid(pid_t pid);
-/* 请求指定进程在安全点退出。 */
-void miCoreRequestExit(pid_t pid);
+/* 向进程组发送 SIGINT。 */
+void miCoreSignalGroup(pid_t pgid);
+/* 设置当前进程或子进程的进程组。 */
+int miCoreSetPgid(pid_t pid, pid_t pgid);
+/* 获取进程组编号。 */
+pid_t miCoreGetPgid(pid_t pid);
+/* 设置终端前台进程组。 */
+int miCoreSetForegroundGroup(pid_t pgid);
+/* 获取终端前台进程组。 */
+pid_t miCoreGetForegroundGroup(void);
+/* 设置当前进程的 SIGINT 忽略状态。 */
+int miCoreSetSigintIgnore(int ignore);
 /* 返回用户态前检查退出请求。 */
 void miCoreCheckExitRequest(void);
 

@@ -258,6 +258,7 @@ int miCoreSchedulerStart(void) {
     }
 
     task_states[next_pid] = TASK_RUNNING;
+    miCoreTtySetForeground(miCoreGetProcess(next_pid)->pgid);
     scheduler_started = 1;
     return miCoreSwitchProcess(next_pid);
 }
@@ -298,35 +299,85 @@ int miCoreWaitPid(pid_t pid) {
         return -1;
     }
 
-    // 前台父进程等待时，将终端交给子进程。
-    pid_t previous = miCoreTtyGetForeground();
-    int foreground = previous < 0 || previous == current->pid;
-    if (foreground) miCoreTtySetForeground(pid);
-
     // 退出状态检查和加入等待队列使用同一临界区。
     while (task_states[pid] != TASK_ZOMBIE) {
         if (miCoreSchedulerBlock(&child_waiters[pid]) != 0) {
-            if (foreground && miCoreTtyGetForeground() == pid)
-                miCoreTtySetForeground(previous);
             miCoreSchedulerUnlock(flags);
             return -1;
         }
     }
-    if (foreground && miCoreTtyGetForeground() == pid)
-        miCoreTtySetForeground(previous);
     int status = child->exit_status;
     if (miCoreCleanProcess(pid) != 0) status = -1;
     miCoreSchedulerUnlock(flags);
     return status;
 }
 
-void miCoreRequestExit(pid_t pid) {
+static int miCoreGroupExists(pid_t pgid) {
+    if (pgid < 0) return 0;
+    for (pid_t pid = 0; pid < MAX_PROCESS_COUNT; pid++) {
+        ProcessControlBlock* process = miCoreGetProcess(pid);
+        if (process && process->pgid == pgid && task_states[pid] != TASK_ZOMBIE)
+            return 1;
+    }
+    return 0;
+}
+
+int miCoreSetPgid(pid_t pid, pid_t pgid) {
     uint32_t flags = miCoreSchedulerLock();
+    ProcessControlBlock* current = miCoreCurrentProcess();
+    if (!current) { miCoreSchedulerUnlock(flags); return -1; }
+    if (pid == 0) pid = current->pid;
+    ProcessControlBlock* target = miCoreGetProcess(pid);
+    if (pgid == 0) pgid = pid;
+    int result = -1;
+    if (target && task_states[pid] != TASK_ZOMBIE &&
+        (pid == current->pid || (target->parent_pid == current->pid && !target->execed)) &&
+        (pgid == pid || miCoreGroupExists(pgid))) {
+        target->pgid = pgid;
+        result = 0;
+    }
+    miCoreSchedulerUnlock(flags);
+    return result;
+}
+
+pid_t miCoreGetPgid(pid_t pid) {
+    if (pid == 0) pid = miCoreGetPid();
     ProcessControlBlock* process = miCoreGetProcess(pid);
-    if (process && task_states[pid] != TASK_ZOMBIE &&
-        task_states[pid] != TASK_UNUSED) {
+    return process ? process->pgid : -1;
+}
+
+int miCoreSetForegroundGroup(pid_t pgid) {
+    uint32_t flags = miCoreSchedulerLock();
+    int result = -1;
+    if (miCoreGroupExists(pgid)) {
+        miCoreTtySetForeground(pgid);
+        result = 0;
+    }
+    miCoreSchedulerUnlock(flags);
+    return result;
+}
+
+pid_t miCoreGetForegroundGroup(void) {
+    return miCoreTtyGetForeground();
+}
+
+int miCoreSetSigintIgnore(int ignore) {
+    ProcessControlBlock* process = miCoreCurrentProcess();
+    if (!process || (ignore != 0 && ignore != 1)) return -1;
+    int previous = process->ignore_sigint;
+    process->ignore_sigint = ignore;
+    return previous;
+}
+
+void miCoreSignalGroup(pid_t pgid) {
+    if (pgid < 0) return;
+    uint32_t flags = miCoreSchedulerLock();
+    for (pid_t pid = 0; pid < MAX_PROCESS_COUNT; pid++) {
+        ProcessControlBlock* process = miCoreGetProcess(pid);
+        if (!process || process->pgid != pgid || process->ignore_sigint ||
+            task_states[pid] == TASK_ZOMBIE || task_states[pid] == TASK_UNUSED) continue;
         process->exit_requested = 1;
-        // 移除等待关系，恢复后让系统调用完成收尾。
+        // 唤醒阻塞进程，让它在返回用户态前退出。
         if (task_states[pid] == TASK_BLOCKED) {
             miCoreSchedulerForget(pid);
             miCoreReadyQueuePush(pid);
