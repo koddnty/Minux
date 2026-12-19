@@ -1,4 +1,5 @@
 #include "kfork.h"
+#include "abi/exec.h"
 
 #include "kernel/memory/kmemory.h"
 #include "kernel/memory/kmemory_internal.h"
@@ -7,7 +8,9 @@
 #include "kernel/sched/scheduler.h"
 
 static char program_buffer[MI_CORE_PAGE_SIZE];
-static char exec_path_buffer[64];
+static char exec_path_buffer[256];
+static char exec_arg_buffer[MI_EXEC_ARG_BYTES];
+static uint32_t exec_arg_offsets[MI_EXEC_MAX_ARGS];
 static ProcessControlBlock process_pcb[MAX_PROCESS_COUNT]; // 进程数组，索引为pid
 static uint8_t process_used[MAX_PROCESS_COUNT];            // 该 pid 是否已被占用
 static pid_t curr_process = -1;                            // 当前进程pid
@@ -188,6 +191,10 @@ pid_t miCoreFork(uint32_t* parent_frame) {
     child->parent_pid = parent->pid;
     child->pgid = parent->pgid;
     child->ignore_sigint = parent->ignore_sigint;
+    if (miCoreCloneEnvironment(parent->environment, &child->environment) != 0) {
+        miCoreCleanProcess(child_pid);
+        return -1;
+    }
 
     if (miCoreCloneFileTable(parent->file_table, child->file_table) != 0) {
         miCoreCleanProcess(child_pid);
@@ -380,6 +387,8 @@ int miCoreReleaseProcessResources(pid_t pid) {
     if (miCoreReleaseUserAddressSpace(pcb) != 0 ||
         miCoreDestroyTopPageDirectory(pcb->phys_page_directory) != 0) return -1;
 
+    miCoreFreeEnvironment(pcb->environment);
+    pcb->environment = 0;
     miCoreReleaseFileTable(pcb->file_table);
     miCoreKernelFreePage((void*)pcb->pmpa.end_of_core_stack);
     pcb->page_directory = 0;
@@ -427,7 +436,42 @@ pid_t miCoreGetPid(void) {
 
 // 把用户传进来的路径先拷到内核缓冲区, 再加载执行.
 // 不能直接用用户指针: 加载新程序会覆盖 1GB 处的旧代码, 路径可能就在里面.
-pid_t miCoreExec(const char* path) {
+static int miCoreCopyExecArgs(const char* const argv[], unsigned int* count) {
+    unsigned int used = 0;
+    *count = 0;
+    if (!argv) return 0;
+    while (argv[*count]) {
+        if (*count == MI_EXEC_MAX_ARGS) return -1;
+        exec_arg_offsets[*count] = used;
+        const char* arg = argv[*count];
+        do {
+            if (used == MI_EXEC_ARG_BYTES) return -1;
+            exec_arg_buffer[used++] = *arg;
+        } while (*arg++);
+        (*count)++;
+    }
+    return 0;
+}
+
+static uint32_t miCoreBuildExecStack(unsigned int count) {
+    uint32_t addresses[MI_EXEC_MAX_ARGS];
+    uint32_t cursor = USER_STACK_TOP;
+    for (unsigned int i = count; i > 0; i--) {
+        const char* arg = exec_arg_buffer + exec_arg_offsets[i - 1];
+        uint32_t size = strlen(arg) + 1;
+        cursor -= size;
+        memcpy((void*)cursor, arg, size);
+        addresses[i - 1] = cursor;
+    }
+    uint32_t stack = (cursor - (count + 2) * sizeof(uint32_t)) & ~15u;
+    uint32_t* words = (uint32_t*)stack;
+    words[0] = count;
+    for (unsigned int i = 0; i < count; i++) words[i + 1] = addresses[i];
+    words[count + 1] = 0;
+    return stack;
+}
+
+pid_t miCoreExec(const char* path, const char* const argv[]) {
     if (path == 0) {
         return -1;
     }
@@ -444,6 +488,8 @@ pid_t miCoreExec(const char* path) {
     }
 
     exec_path_buffer[len] = '\0';
+    unsigned int argc;
+    if (miCoreCopyExecArgs(argv, &argc) != 0) return -1;
 
     ProcessControlBlock* current = miCoreCurrentProcess();
 
@@ -477,6 +523,8 @@ pid_t miCoreExec(const char* path) {
         return -1;
     }
 
+    uint32_t user_stack = miCoreBuildExecStack(argc);
+
     // 新程序已经完整加载，释放旧地址空间中的用户页和页表。
     if (miCoreReleaseUserAddressSpace(current) != 0) {
         ProcessControlBlock temporary = {0};
@@ -500,7 +548,7 @@ pid_t miCoreExec(const char* path) {
         kVagprintf("warning: failed to release old page directory\n");
     }
 
-    enter_user_mode(USER_CODE_VADDR, USER_STACK_TOP);
+    enter_user_mode(USER_CODE_VADDR, user_stack);
 
     // iretd 不应返回；若异常返回，按 exec 失败处理。
     return -1;
@@ -527,7 +575,7 @@ void miCoreHandleSegfault(uint32_t addr) {
 // 新进程第一次被切到时的内核入口:
 // 此时已经在自己的 CR3 和内核栈上, 在这里加载用户程序并进入 ring3
 static void miCoreProcessBootstrap(void) {
-    miCoreProgramLoader("/apps/terminal");
+    miCoreProgramLoader("/apps/launcher");
 
     // 加载失败时不能让 CPU 跑飞
     for (;;) {
@@ -552,11 +600,6 @@ static int miCoreLoadProgram(const char* path, uint32_t cr3) {
         );
 
         if (size < 0) {
-            kVagprintf(
-                "program read failed: %s, offset=%u\n",
-                path,
-                offset
-            );
             return -1;
         }
 
@@ -594,11 +637,6 @@ static int miCoreLoadProgram(const char* path, uint32_t cr3) {
 
         offset += size;
 
-        kVagprintf(
-            "load page: va=0x%x, size=%u\n",
-            virtual_addr,
-            size
-        );
 
         // 最后一页不足 4KB，说明已经到达文件末尾。
         if (size < MI_CORE_PAGE_SIZE) {
@@ -607,7 +645,6 @@ static int miCoreLoadProgram(const char* path, uint32_t cr3) {
     }
 
     if (offset == 0) {
-        kVagprintf("program is empty: %s\n", path);
         return -1;
     }
 
@@ -628,13 +665,6 @@ static int miCoreLoadProgram(const char* path, uint32_t cr3) {
     );
     memset((void*)USER_STACK_VADDR, 0, MI_CORE_PAGE_SIZE);
 
-    kVagprintf(
-        "load user program: %s, size=%u, entry=0x%x, stack=0x%x\n",
-        path,
-        offset,
-        USER_CODE_VADDR,
-        USER_STACK_TOP
-    );
 
     return 0;
 }
@@ -648,7 +678,7 @@ void miCoreProgramLoader(const char* path) {
     }
 
     // 裸二进制从文件第 0 字节开始执行，因此入口地址固定为 USER_CODE_VADDR。
-    enter_user_mode(USER_CODE_VADDR, USER_STACK_TOP);
+    enter_user_mode(USER_CODE_VADDR, USER_STACK_TOP - 16);
 }
 
 

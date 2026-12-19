@@ -2,6 +2,7 @@
 add_library(kernel_objects OBJECT
     ${MINUX_KERNEL_ASM} ${MINUX_KERNEL_CPP} ${MINUX_KERNEL_C}
     ${MINUX_KERNEL_FS_C} "${MINUX_KERNEL_FS_ASM}" "${MINUX_KERNEL_SUPPORT_C}")
+target_compile_definitions(kernel_objects PRIVATE MINUX_KERNEL_FS)
 target_include_directories(kernel_objects PRIVATE ${MINUX_KERNEL_INCLUDE_DIRS})
 target_compile_options(kernel_objects PRIVATE
     $<$<COMPILE_LANGUAGE:C,CXX>:-m32;-ffreestanding;-fno-pie;-fno-stack-protector;-fno-builtin;-fno-asynchronous-unwind-tables>

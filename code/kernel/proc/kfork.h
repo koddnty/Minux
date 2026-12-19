@@ -3,6 +3,7 @@
 #include "minFs/fsTree.h"
 #include "kernel/memory/kmemory.h"
 #include "kernel/base.h"
+#include "kernel/proc/environment.h"
 #define USER_VIDEO_VADDR 0xB8000
 
 #define MAX_PROCESS_COUNT 128
@@ -49,6 +50,7 @@ typedef struct ProcessControlBlock {
     phys_addr_type phys_page_directory;           // 顶级页表指针（物理地址）
     addr_type page_directory;           // 顶级页表指针（虚拟地址）
     addr_type kernel_esp;               // 切走时保存的内核栈 ESP, 0 表示还没有上下文
+    ProcessEnvironment* environment;  // 进程环境变量
     void* file_table;                   // 进程文件描述符表，由 C++ I/O 层管理
 } ProcessControlBlock;
 
@@ -105,7 +107,7 @@ int miCoreSwitchSchedulerTask(
 );
 
 // 加载并直接执行 path 指向的程序; 成功不返回, 失败返回 -1
-pid_t miCoreExec(const char* path);
+pid_t miCoreExec(const char* path, const char* const argv[]);
 
 // 非法缺页: 打印 segfault, 标记当前进程退出并停机
 void miCoreHandleSegfault(uint32_t addr);

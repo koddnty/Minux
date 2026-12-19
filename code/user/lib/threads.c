@@ -19,13 +19,13 @@ pid_t fork(void) {
 }
 
 // 执行 path 指向的程序, 系统调用号 3
-pid_t exec(const char* pwd) {
+pid_t exec(const char* path, const char* const argv[]) {
     pid_t ret;
 
     asm volatile(
         "int $0x80"
         : "=a"(ret)
-        : "a"(3), "b"(pwd)
+        : "a"(3), "b"(path), "c"(argv)
         : "memory"
     );
 

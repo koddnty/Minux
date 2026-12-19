@@ -1,4 +1,5 @@
 #include "fsInode.h"
+#include "fsBuffer.h"
 
 #include <string.h>
 
@@ -69,7 +70,8 @@ static int fsPointerBlockEmpty(const uint32_t pointers[FS_POINTERS_PER_BLOCK]) {
 }
 
 static int fsClearPointer(uint32_t block, uint32_t depth, const uint32_t* indexes) {
-    uint32_t pointers[FS_POINTERS_PER_BLOCK];
+    uint32_t* pointers __attribute__((cleanup(fsReleasePointers))) = fsBufferAllocate();
+    if (!pointers) return -1;
     uint32_t child;
 
     if (fsReadPointers(block, pointers) != 0) {
@@ -91,7 +93,8 @@ static int fsClearPointer(uint32_t block, uint32_t depth, const uint32_t* indexe
             return -1;
         }
 
-        uint32_t child_pointers[FS_POINTERS_PER_BLOCK];
+        uint32_t* child_pointers __attribute__((cleanup(fsReleasePointers))) = fsBufferAllocate();
+        if (!child_pointers) return -1;
         if (fsReadPointers(child, child_pointers) != 0) {
             return -1;
         }
@@ -109,7 +112,8 @@ static int fsClearPointer(uint32_t block, uint32_t depth, const uint32_t* indexe
 int miFsReadInode(uint32_t inode_no, FsInode* inode) {
     uint32_t block;
     uint32_t offset;
-    uint8_t buffer[FS_BLOCK_SIZE];
+    uint8_t* buffer __attribute__((cleanup(fsReleaseBytes))) = fsBufferAllocate();
+    if (!buffer) return -1;
 
     if (inode == 0 || miFsEnsureMounted() != 0 ||
         fsInodeLocation(inode_no, &block, &offset) != 0 ||
@@ -124,7 +128,8 @@ int miFsReadInode(uint32_t inode_no, FsInode* inode) {
 int miFsWriteInode(uint32_t inode_no, const FsInode* inode) {
     uint32_t block;
     uint32_t offset;
-    uint8_t buffer[FS_BLOCK_SIZE];
+    uint8_t* buffer __attribute__((cleanup(fsReleaseBytes))) = fsBufferAllocate();
+    if (!buffer) return -1;
 
     if (inode == 0 || miFsEnsureMounted() != 0 ||
         fsInodeLocation(inode_no, &block, &offset) != 0 ||
@@ -172,8 +177,9 @@ int miFsInodeGetBlock(FsInode* inode, uint32_t logical_block,
     }
 
     uint32_t current = *root;
+    uint32_t* pointers __attribute__((cleanup(fsReleasePointers))) = fsBufferAllocate();
+    if (!pointers) return -1;
     for (uint32_t level = 0; level < depth; level++) {
-        uint32_t pointers[FS_POINTERS_PER_BLOCK];
 
         if (fsReadPointers(current, pointers) != 0) {
             return -1;
@@ -240,17 +246,20 @@ int miFsInodeTrim(FsInode* inode, uint32_t new_size) {
     }
 
     if (inode->indirect1 != FS_NULL_BLOCK) {
-        uint32_t pointers[FS_POINTERS_PER_BLOCK];
+        uint32_t* pointers __attribute__((cleanup(fsReleasePointers))) = fsBufferAllocate();
+        if (!pointers) return -1;
         if (fsReadPointers(inode->indirect1, pointers) != 0) return -1;
         if (fsPointerBlockEmpty(pointers)) { if (miFsFreeBlock(inode->indirect1) != 0) return -1; inode->indirect1 = FS_NULL_BLOCK; }
     }
     if (inode->indirect2 != FS_NULL_BLOCK) {
-        uint32_t pointers[FS_POINTERS_PER_BLOCK];
+        uint32_t* pointers __attribute__((cleanup(fsReleasePointers))) = fsBufferAllocate();
+        if (!pointers) return -1;
         if (fsReadPointers(inode->indirect2, pointers) != 0) return -1;
         if (fsPointerBlockEmpty(pointers)) { if (miFsFreeBlock(inode->indirect2) != 0) return -1; inode->indirect2 = FS_NULL_BLOCK; }
     }
     if (inode->indirect3 != FS_NULL_BLOCK) {
-        uint32_t pointers[FS_POINTERS_PER_BLOCK];
+        uint32_t* pointers __attribute__((cleanup(fsReleasePointers))) = fsBufferAllocate();
+        if (!pointers) return -1;
         if (fsReadPointers(inode->indirect3, pointers) != 0) return -1;
         if (fsPointerBlockEmpty(pointers)) { if (miFsFreeBlock(inode->indirect3) != 0) return -1; inode->indirect3 = FS_NULL_BLOCK; }
     }

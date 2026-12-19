@@ -19,6 +19,9 @@ extern miCoreSetForegroundGroup
 extern miCoreGetForegroundGroup
 extern miCoreSetSigintIgnore
 extern miCoreCheckExitRequest
+extern kernel_getenv
+extern kernel_setenv
+extern kernel_readdir
 extern miCoreSbrk
 extern miCoreFork
 extern miCoreExec
@@ -89,7 +92,7 @@ kernel_write_entry:
 ; 系统调用表 ----------------------------------------
 [section .data]
 ; repair: 表项个数, syscall_entry 用它做越界检查(加新调用别忘了改这个数)
-SYSCALL_COUNT equ 19
+SYSCALL_COUNT equ 22
 
 syscall_table:
     dd syscall_exit
@@ -111,6 +114,9 @@ syscall_table:
     dd syscall_tcsetpgrp
     dd syscall_tcgetpgrp
     dd syscall_sigintignore
+    dd syscall_getenv
+    dd syscall_setenv
+    dd syscall_readdir
 
 
 ; fork: 把当前 syscall 现场指针传给内核, 返回值写回保存的 EAX
@@ -163,11 +169,12 @@ syscall_fork:
     jmp syscall_return
 
 
-; exec: EBX 是用户传进来的路径指针
+; exec: EBX 为路径，ECX 为参数数组
 syscall_exec:
+    push ecx
     push ebx
     call miCoreExec
-    add esp, 4
+    add esp, 8
     mov [esp + 28], eax
     jmp syscall_return
 
@@ -239,6 +246,33 @@ syscall_sigintignore:
     push ebx
     call miCoreSetSigintIgnore
     add esp, 4
+    mov [esp + 28], eax
+    jmp syscall_return
+
+syscall_getenv:
+    push edx
+    push ecx
+    push ebx
+    call kernel_getenv
+    add esp, 12
+    mov [esp + 28], eax
+    jmp syscall_return
+
+syscall_setenv:
+    push edx
+    push ecx
+    push ebx
+    call kernel_setenv
+    add esp, 12
+    mov [esp + 28], eax
+    jmp syscall_return
+
+syscall_readdir:
+    push edx
+    push ecx
+    push ebx
+    call kernel_readdir
+    add esp, 12
     mov [esp + 28], eax
     jmp syscall_return
 

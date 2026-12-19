@@ -1,4 +1,5 @@
 #include "fsTree.h"
+#include "fsBuffer.h"
 
 #include <string.h>
 
@@ -48,12 +49,13 @@ int miFsReadFileAt(uint32_t inode_no, void* buffer, uint32_t offset, uint32_t bu
 
     remaining = inode.size - offset;
     if (remaining > buffer_size) remaining = buffer_size;
+    uint8_t* data __attribute__((cleanup(fsReleaseBytes))) = fsBufferAllocate();
+    if (!data) return -1;
     while (copied < remaining) {
         uint32_t logical = (offset + copied) / FS_BLOCK_SIZE;
         uint32_t inside = (offset + copied) % FS_BLOCK_SIZE;
         uint32_t block;
         uint32_t chunk = FS_BLOCK_SIZE - inside;
-        uint8_t data[FS_BLOCK_SIZE];
 
         if (chunk > remaining - copied) chunk = remaining - copied;
         if (miFsInodeGetBlock(&inode, logical, 0, &block) != 0 ||
@@ -97,10 +99,11 @@ int miFsWriteFileAt(uint32_t inode_no, const void* buffer, uint32_t offset, uint
         !fsCheckInode(inode_no, &inode) || inode.type != FS_INODE_FILE) return -1;
     if (!size) return 0;
     uint32_t pos = offset > inode.size ? inode.size : offset;
+    uint8_t* data __attribute__((cleanup(fsReleaseBytes))) = fsBufferAllocate();
+    if (!data) return -1;
     while (copied < size) {
         uint32_t block, inside = pos % FS_BLOCK_SIZE;
         uint32_t chunk = FS_BLOCK_SIZE - inside;
-        uint8_t data[FS_BLOCK_SIZE];
         if (pos < offset) {
             if (chunk > offset - pos) chunk = offset - pos;
         } else if (chunk > size - copied) chunk = size - copied;
@@ -131,6 +134,9 @@ int miCoreWriteFile(const char* parent_path, const char* name,
         strlen(name) >= FS_NAME_MAX || miFsLookupPath(parent_path, &parent_no) != 0 ||
         !fsCheckInode(parent_no, &parent) || parent.type != FS_INODE_DIR) return -1;
 
+    uint8_t* data __attribute__((cleanup(fsReleaseBytes))) = size ? fsBufferAllocate() : 0;
+    if (size && !data) return -1;
+
     existing = miFsLookupChild(parent_no, name, &inode_no, 0) == 0;
     if (existing) {
         if (!fsCheckInode(inode_no, &inode) || inode.type != FS_INODE_FILE ||
@@ -146,7 +152,6 @@ int miCoreWriteFile(const char* parent_path, const char* name,
         uint32_t inside = offset % FS_BLOCK_SIZE;
         uint32_t chunk = FS_BLOCK_SIZE - inside;
         uint32_t block;
-        uint8_t data[FS_BLOCK_SIZE];
 
         if (chunk > size - offset) chunk = size - offset;
         if (miFsInodeGetBlock(&inode, logical, 1, &block) != 0 ||

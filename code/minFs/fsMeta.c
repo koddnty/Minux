@@ -1,4 +1,5 @@
 #include "fsMeta.h"
+#include "fsBuffer.h"
 
 #include <string.h>
 
@@ -10,9 +11,10 @@ static uint32_t fsCeilDiv(uint32_t value, uint32_t divisor) {
 }
 
 static int fsWriteSuperBlock(void) {
-    uint8_t buffer[FS_BLOCK_SIZE];
+    uint8_t* buffer __attribute__((cleanup(fsReleaseBytes))) = fsBufferAllocate();
+    if (!buffer) return -1;
 
-    memset(buffer, 0, sizeof(buffer));
+    memset(buffer, 0, FS_BLOCK_SIZE);
     memcpy(buffer, &fs_super_block, sizeof(fs_super_block));
     return miFsWriteBlock(0, buffer);
 }
@@ -28,7 +30,8 @@ static int fsBitmapWrite(uint32_t start, uint32_t bit, const uint8_t* buffer) {
 }
 
 static int fsBitmapGet(uint32_t start, uint32_t bit) {
-    uint8_t buffer[FS_BLOCK_SIZE];
+    uint8_t* buffer __attribute__((cleanup(fsReleaseBytes))) = fsBufferAllocate();
+    if (!buffer) return -1;
     uint32_t offset = bit % (FS_BLOCK_SIZE * 8);
 
     if (fsBitmapRead(start, bit, buffer) != 0) {
@@ -39,7 +42,8 @@ static int fsBitmapGet(uint32_t start, uint32_t bit) {
 }
 
 static int fsBitmapSet(uint32_t start, uint32_t bit, int used) {
-    uint8_t buffer[FS_BLOCK_SIZE];
+    uint8_t* buffer __attribute__((cleanup(fsReleaseBytes))) = fsBufferAllocate();
+    if (!buffer) return -1;
     uint32_t offset = bit % (FS_BLOCK_SIZE * 8);
     uint8_t mask = (uint8_t)(1u << (offset % 8));
 
@@ -57,7 +61,8 @@ static int fsBitmapSet(uint32_t start, uint32_t bit, int used) {
 }
 
 int miFsMount(void) {
-    uint8_t buffer[FS_BLOCK_SIZE];
+    uint8_t* buffer __attribute__((cleanup(fsReleaseBytes))) = fsBufferAllocate();
+    if (!buffer) return -1;
 
     if (miFsReadBlock(0, buffer) != 0) {
         return -1;
@@ -87,7 +92,8 @@ int miFsFormat(uint32_t total_blocks) {
     uint32_t inode_bitmap_blocks;
     uint32_t inode_table_blocks;
     uint32_t metadata_blocks;
-    uint8_t zero[FS_BLOCK_SIZE];
+    uint8_t* zero __attribute__((cleanup(fsReleaseBytes))) = fsBufferAllocate();
+    if (!zero) return -1;
 
     if (total_blocks == 0) {
         return -1;
@@ -126,7 +132,7 @@ int miFsFormat(uint32_t total_blocks) {
     fs_super_block.root_inode = 0;
     fs_mounted = 1;
 
-    memset(zero, 0, sizeof(zero));
+    memset(zero, 0, FS_BLOCK_SIZE);
 
     if (fsWriteSuperBlock() != 0) {
         return -1;
@@ -176,7 +182,8 @@ const FsSuperBlock* miFsGetSuperBlock(void) {
 }
 
 uint32_t miFsAllocBlock(void) {
-    uint8_t buffer[FS_BLOCK_SIZE];
+    uint8_t* buffer __attribute__((cleanup(fsReleaseBytes))) = fsBufferAllocate();
+    if (!buffer) return 0;
     uint32_t bits_per_block = FS_BLOCK_SIZE * 8;
 
     if (miFsEnsureMounted() != 0 || fs_super_block.free_blocks == 0) {
@@ -204,7 +211,7 @@ uint32_t miFsAllocBlock(void) {
                 return 0;
             }
 
-            memset(buffer, 0, sizeof(buffer));
+            memset(buffer, 0, FS_BLOCK_SIZE);
             if (miFsWriteBlock(block, buffer) != 0) {
                 return 0;
             }
@@ -233,7 +240,8 @@ int miFsFreeBlock(uint32_t block) {
 }
 
 uint32_t miFsAllocInode(void) {
-    uint8_t buffer[FS_BLOCK_SIZE];
+    uint8_t* buffer __attribute__((cleanup(fsReleaseBytes))) = fsBufferAllocate();
+    if (!buffer) return FS_INVALID_INODE;
 
     if (miFsEnsureMounted() != 0 || fs_super_block.free_inodes == 0) {
         return FS_INVALID_INODE;

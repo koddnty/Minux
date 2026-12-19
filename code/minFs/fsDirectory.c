@@ -1,4 +1,5 @@
 #include "fsDirectory.h"
+#include "fsBuffer.h"
 
 #include <string.h>
 
@@ -25,7 +26,8 @@ static int fsNextPart(const char** cursor, char part[FS_NAME_MAX]) {
 static int fsReadEntry(uint32_t dir_inode, uint32_t index, FsDirEntry* entry) {
     FsInode inode;
     uint32_t block;
-    uint8_t buffer[FS_BLOCK_SIZE];
+    uint8_t* buffer __attribute__((cleanup(fsReleaseBytes))) = fsBufferAllocate();
+    if (!buffer) return -1;
 
     if (miFsReadInode(dir_inode, &inode) != 0 || inode.type != FS_INODE_DIR ||
         index >= inode.size / FS_DIR_ENTRY_SIZE ||
@@ -41,7 +43,8 @@ static int fsReadEntry(uint32_t dir_inode, uint32_t index, FsDirEntry* entry) {
 static int fsWriteEntry(uint32_t dir_inode, uint32_t index, const FsDirEntry* entry) {
     FsInode inode;
     uint32_t block;
-    uint8_t buffer[FS_BLOCK_SIZE];
+    uint8_t* buffer __attribute__((cleanup(fsReleaseBytes))) = fsBufferAllocate();
+    if (!buffer) return -1;
 
     if (miFsReadInode(dir_inode, &inode) != 0 || inode.type != FS_INODE_DIR ||
         index >= inode.size / FS_DIR_ENTRY_SIZE ||
@@ -136,7 +139,8 @@ int miFsAddDirEntry(uint32_t dir_inode, const char* name,
     FsInode inode;
     FsDirEntry entry;
     uint32_t block;
-    uint8_t buffer[FS_BLOCK_SIZE];
+    uint8_t* buffer __attribute__((cleanup(fsReleaseBytes))) = fsBufferAllocate();
+    if (!buffer) return -1;
     size_t length;
 
     if (name == 0 || name[0] == '\0' || strcmp(name, ".") == 0 || strcmp(name, "..") == 0) return -1;
@@ -193,4 +197,12 @@ int miFsReadDirectory(uint32_t dir_inode, FsDirEntry* entries,
         if (fsReadEntry(dir_inode, i, &entries[i]) != 0) return -1;
     }
     return 0;
+}
+
+int miFsReadDirEntry(uint32_t dir_inode, uint32_t index, FsDirEntry* entry) {
+    FsInode inode;
+    if (!entry || miFsReadInode(dir_inode, &inode) != 0 ||
+        inode.magic != FS_INODE_MAGIC || inode.type != FS_INODE_DIR) return -1;
+    if (index >= inode.size / FS_DIR_ENTRY_SIZE) return 0;
+    return fsReadEntry(dir_inode, index, entry) == 0 ? 1 : -1;
 }

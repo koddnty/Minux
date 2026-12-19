@@ -76,3 +76,6 @@ int miFsRemoveDirEntry(uint32_t dir_inode, const char* name);
  */
 int miFsReadDirectory(uint32_t dir_inode, FsDirEntry* entries,
                       uint32_t capacity, uint32_t* count);
+
+/* 按下标读取目录项，成功返回 1，结束返回 0，失败返回 -1。 */
+int miFsReadDirEntry(uint32_t dir_inode, uint32_t index, FsDirEntry* entry);

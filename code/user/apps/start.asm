@@ -1,4 +1,4 @@
-; 用户程序通用入口: 设置用户段, 调 main, 返回后 exit(0)
+; 用户程序通用入口：读取 argc 和 argv，调用 main 后退出
 [BITS 32]
 
 [section .text]
@@ -12,7 +12,12 @@ _start:
     mov fs, ax
     mov gs, ax
 
+    mov eax, [esp]             ; argc
+    lea edx, [esp + 4]         ; argv
     and esp, 0xFFFFFFF0
+    sub esp, 8
+    push edx
+    push eax
     call main
 
     mov ebx, eax

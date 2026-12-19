@@ -1,7 +1,7 @@
 add_library(hellominux_objects OBJECT
     test/hellominux.asm test/hellominux.c
     code/user/lib/stdio.c code/user/lib/unistd.c code/user/lib/threads.c
-    code/user/lib/malloc.c)
+    code/user/lib/malloc.c code/user/lib/environment.c)
 target_link_libraries(hellominux_objects PRIVATE user_options)
 target_compile_options(hellominux_objects PRIVATE $<$<COMPILE_LANGUAGE:C>:-Wall>)
 

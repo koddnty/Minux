@@ -42,7 +42,8 @@ int main(void) {
     puts(pid_s);
     puts("\n");
 
-    exec("/apps/fibonacci");        // 运行斐波那契数列程序
+    const char* args[] = {"fibonacci", 0};
+    exec("/apps/fibonacci", args);        // 运行斐波那契数列程序
 
     // pid_t pid = fork();
     // if (pid != 0) {

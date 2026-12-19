@@ -9,3 +9,8 @@ void free(void* ptr);
 
 /* 结束当前进程。 */
 void exit(int status);
+
+/* 获取环境变量，返回值在下一次 getenv 调用时更新。 */
+char* getenv(const char* name);
+/* 设置环境变量，overwrite 非零时覆盖已有值。 */
+int setenv(const char* name, const char* value, int overwrite);

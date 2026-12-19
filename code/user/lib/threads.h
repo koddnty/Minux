@@ -9,7 +9,7 @@
 pid_t fork(void);
 
 // 执行某个进程（暂时设置为加载后直接执行）
-pid_t exec(const char* pwd);
+pid_t exec(const char* path, const char* const argv[]);
 
 // 获取当前进程pid
 pid_t get_pid();

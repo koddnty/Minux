@@ -1,4 +1,5 @@
 #include "stdio.h"
+#include "stdlib.h"
 #include <stdarg.h>
 
 static int pending = -2;
@@ -34,8 +35,10 @@ int puts(const char* str) {
     return write(1, str, size);
 }
 
+#define OUTPUT_BUFFER_SIZE 128u
+
 typedef struct {
-    char data[128];
+    char* data;
     unsigned int used;
     int count;
     int failed;
@@ -55,7 +58,7 @@ static void emit(Output* out, char c) {
     if (out->failed) return;
     out->data[out->used++] = c;
     out->count++;
-    if (out->used == sizeof(out->data)) flush(out);
+    if (out->used == OUTPUT_BUFFER_SIZE) flush(out);
 }
 
 static void number(Output* out, unsigned int value, unsigned int base, int negative) {
@@ -72,7 +75,8 @@ static void number(Output* out, unsigned int value, unsigned int base, int negat
 
 int printf(const char* format, ...) {
     if (!format) return -1;
-    Output out = {{0}, 0, 0, 0};
+    Output out = {malloc(OUTPUT_BUFFER_SIZE), 0, 0, 0};
+    if (!out.data) return -1;
     va_list args;
     va_start(args, format);
     for (; !out.failed && *format; format++) {
@@ -98,6 +102,7 @@ int printf(const char* format, ...) {
     }
     va_end(args);
     flush(&out);
+    free(out.data);
     return out.failed ? -1 : out.count;
 }
 
