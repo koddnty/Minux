@@ -22,6 +22,9 @@ extern miCoreCheckExitRequest
 extern kernel_getenv
 extern kernel_setenv
 extern kernel_readdir
+extern kernel_chdir
+extern kernel_getcwd
+extern kernel_df
 extern miCoreSbrk
 extern miCoreFork
 extern miCoreExec
@@ -92,7 +95,7 @@ kernel_write_entry:
 ; 系统调用表 ----------------------------------------
 [section .data]
 ; repair: 表项个数, syscall_entry 用它做越界检查(加新调用别忘了改这个数)
-SYSCALL_COUNT equ 22
+SYSCALL_COUNT equ 25
 
 syscall_table:
     dd syscall_exit
@@ -117,6 +120,9 @@ syscall_table:
     dd syscall_getenv
     dd syscall_setenv
     dd syscall_readdir
+    dd syscall_chdir
+    dd syscall_getcwd
+    dd syscall_df
 
 
 ; fork: 把当前 syscall 现场指针传给内核, 返回值写回保存的 EAX
@@ -273,6 +279,28 @@ syscall_readdir:
     push ebx
     call kernel_readdir
     add esp, 12
+    mov [esp + 28], eax
+    jmp syscall_return
+
+syscall_chdir:
+    push ebx
+    call kernel_chdir
+    add esp, 4
+    mov [esp + 28], eax
+    jmp syscall_return
+
+syscall_getcwd:
+    push ecx
+    push ebx
+    call kernel_getcwd
+    add esp, 8
+    mov [esp + 28], eax
+    jmp syscall_return
+
+syscall_df:
+    push ebx
+    call kernel_df
+    add esp, 4
     mov [esp + 28], eax
     jmp syscall_return
 

@@ -1,26 +1,28 @@
-# 先复制静态 image-root，再把本次构建的内核和程序覆盖进去。
+# 从用户程序注册信息生成安装命令。
+get_property(MINUX_APP_NAMES GLOBAL PROPERTY MINUX_APP_NAMES)
+set(MINUX_APP_INSTALL_COMMANDS)
+foreach(name IN LISTS MINUX_APP_NAMES)
+    get_property(destination GLOBAL PROPERTY MINUX_APP_INSTALL_${name})
+    get_filename_component(directory "${destination}" DIRECTORY)
+    list(APPEND MINUX_APP_INSTALL_COMMANDS
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${MINUX_STAGING_DIR}/${directory}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${MINUX_BIN_DIR}/user/${name}.bin" "${MINUX_STAGING_DIR}/${destination}")
+endforeach()
+
+# 先复制静态目录，再安装内核和用户程序。
 add_custom_target(fs-staging
     COMMAND "${CMAKE_COMMAND}" -E rm -rf "${MINUX_STAGING_DIR}"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory
             "${CMAKE_SOURCE_DIR}/image-root" "${MINUX_STAGING_DIR}"
-    # Git 忽略规则只用于宿主机。
     COMMAND "${CMAKE_COMMAND}" -E rm -f "${MINUX_STAGING_DIR}/.gitignore"
     COMMAND "${CMAKE_COMMAND}" -E make_directory
-            "${MINUX_STAGING_DIR}/root/kernel"
-            "${MINUX_STAGING_DIR}/test"
-            "${MINUX_STAGING_DIR}/apps/shell"
+            "${MINUX_STAGING_DIR}/root/kernel" "${MINUX_STAGING_DIR}/test"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${MINUX_KERNEL_BIN}"
             "${MINUX_STAGING_DIR}/root/kernel/kernel"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${MINUX_TEST_BIN}"
             "${MINUX_STAGING_DIR}/test/hellominux"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${MINUX_USER_BIN}"
-            "${MINUX_STAGING_DIR}/apps/fibonacci"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${MINUX_SHELL_BIN}"
-            "${MINUX_STAGING_DIR}/apps/shell/shell"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${MINUX_LAUNCHER_BIN}"
-            "${MINUX_STAGING_DIR}/apps/launcher"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${MINUX_LS_BIN}"
-            "${MINUX_STAGING_DIR}/apps/ls"
+    ${MINUX_APP_INSTALL_COMMANDS}
     DEPENDS kernel test-progs user-apps
     VERBATIM)
 

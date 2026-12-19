@@ -1,5 +1,6 @@
 #include "kfork.h"
 #include "abi/exec.h"
+#include "path.h"
 
 #include "kernel/memory/kmemory.h"
 #include "kernel/memory/kmemory_internal.h"
@@ -67,6 +68,7 @@ static pid_t miCoreCreateProcessRaw(void) {
 
         memset(pcb, 0, sizeof(*pcb));
         pcb->pid = pid;
+        strcpy(pcb->cwd, "/");
         pcb->pgid = pid;
         pcb->parent_pid = -1;
         pcb->phys_page_directory = pd_phys;
@@ -189,6 +191,7 @@ pid_t miCoreFork(uint32_t* parent_frame) {
 
     ProcessControlBlock* child = &process_pcb[child_pid];
     child->parent_pid = parent->pid;
+    strcpy(child->cwd, parent->cwd);
     child->pgid = parent->pgid;
     child->ignore_sigint = parent->ignore_sigint;
     if (miCoreCloneEnvironment(parent->environment, &child->environment) != 0) {
@@ -476,18 +479,7 @@ pid_t miCoreExec(const char* path, const char* const argv[]) {
         return -1;
     }
 
-    size_t len = 0;
-
-    while (len < sizeof(exec_path_buffer) - 1 && path[len] != '\0') {
-        exec_path_buffer[len] = path[len];
-        len++;
-    }
-
-    if (path[len] != '\0') {
-        return -1;
-    }
-
-    exec_path_buffer[len] = '\0';
+    if (miCoreResolvePath(path, exec_path_buffer) != 0) return -1;
     unsigned int argc;
     if (miCoreCopyExecArgs(argv, &argc) != 0) return -1;
 

@@ -1,6 +1,7 @@
 #include "user/lib/stdio.h"
 #include "user/lib/stdlib.h"
 #include "user/lib/threads.h"
+#include "user/lib/path.h"
 #include "abi/environment.h"
 #include "abi/exec.h"
 
@@ -109,7 +110,20 @@ static void executeLine(char* line) {
         if (*cursor) *cursor++ = 0;
     }
     argv[argc] = 0;
-    if (argc) runProgram(argv);
+    if (!argc) return;
+    if (argv[0][0] == 'c' && argv[0][1] == 'd' && !argv[0][2]) {
+        if (argc > 2 || chdir(argc == 2 ? argv[1] : "/") != 0)
+            puts("cd: cannot change directory\n");
+        return;
+    }
+    if (argv[0][0] == 'p' && argv[0][1] == 'w' &&
+        argv[0][2] == 'd' && !argv[0][3]) {
+        char cwd[MI_PATH_SIZE];
+        if (getcwd(cwd, sizeof(cwd)) == 0) { puts(cwd); puts("\n"); }
+        else puts("pwd: failed\n");
+        return;
+    }
+    runProgram(argv);
 }
 
 int main(void) {

@@ -3,10 +3,10 @@
 
 int main(int argc, char* argv[]) {
     if (argc > 2) {
-        puts("usage: ls [absolute-path]\n");
+        puts("usage: ls [path]\n");
         return 1;
     }
-    const char* path = argc > 1 ? argv[1] : "/";
+    const char* path = argc > 1 ? argv[1] : ".";
     MiDirEntry entry;
     unsigned int index = 0;
     int status;

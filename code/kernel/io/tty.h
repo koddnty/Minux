@@ -12,7 +12,7 @@
 class Tty {
 public:
     constexpr Tty() : console_(0), history_(0), first_(0), rows_(0), row_(0),
-                      column_(0), view_(0), input_(0), head_(0), tail_(0),
+                      column_(0), view_(0), input_(0), head_(0), tail_(0), committed_(0),
                       read_waiters_{-1, -1}, foreground_pgid_(-1), echo_(false) {}
 
     /**
@@ -80,6 +80,7 @@ private:
     char* input_;
     uint32_t head_;
     uint32_t tail_;
+    uint32_t committed_;  // 已提交输入的结束位置
     SchedulerWaitQueue read_waiters_;
     pid_t foreground_pgid_;
     bool echo_;

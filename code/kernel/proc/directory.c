@@ -1,11 +1,14 @@
 #include "abi/dirent.h"
+#include "path.h"
 #include "minFs/fsDirectory.h"
 #include <string.h>
 
 int kernel_readdir(const char* path, unsigned int index, MiDirEntry* result) {
     uint32_t inode;
     FsDirEntry entry;
-    if (!path || !result || miFsLookupPath(path, &inode) != 0) return -1;
+    char resolved[MI_PATH_SIZE];
+    if (!result || miCoreResolvePath(path, resolved) != 0 ||
+        miFsLookupPath(resolved, &inode) != 0) return -1;
     int status = miFsReadDirEntry(inode, index, &entry);
     if (status != 1) return status;
     result->type = entry.type == FS_INODE_DIR ? MI_DIRENT_DIR : MI_DIRENT_FILE;

@@ -52,6 +52,7 @@ int Tty::initialize(Console* console) {
     console_ = console;
     head_ = 0;
     tail_ = 0;
+    committed_ = 0;
     miCoreWaitQueueInitialize(&read_waiters_);
     echo_ = true;
     clear();
@@ -172,7 +173,7 @@ int Tty::read(void* buffer, uint32_t size) {
     uint32_t flags;
     asm volatile("pushfl; popl %0; cli" : "=r"(flags) : : "memory");
     // 检查输入和加入等待队列时保持中断关闭。
-    while (input_ && (head_ == tail_ || miCoreGetPgid(0) != foreground_pgid_)) {
+    while (input_ && (head_ == committed_ || miCoreGetPgid(0) != foreground_pgid_)) {
         if (miCoreSchedulerBlock(&read_waiters_) != 0) {
             asm volatile("pushl %0; popfl" : : "r"(flags) : "memory", "cc");
             return -1;
@@ -184,11 +185,11 @@ int Tty::read(void* buffer, uint32_t size) {
     }
     char* output = (char*)buffer;
     uint32_t count = 0;
-    while (count < size && head_ != tail_) {
+    while (count < size && head_ != committed_) {
         output[count++] = input_[head_];
         head_ = (head_ + 1) % MI_TTY_INPUT_CAPACITY;
     }
-    if (head_ != tail_) miCoreSchedulerWakeAll(&read_waiters_);
+    if (head_ != committed_) miCoreSchedulerWakeAll(&read_waiters_);
     asm volatile("pushl %0; popfl" : : "r"(flags) : "memory", "cc");
     return (int)count;
 }
@@ -200,12 +201,25 @@ void Tty::input(char c) {
         asm volatile("pushl %0; popfl" : : "r"(flags) : "memory", "cc");
         return;
     }
-    uint32_t next = (tail_ + 1) % MI_TTY_INPUT_CAPACITY;
-    if (next != head_) {
-        input_[tail_] = c;
-        tail_ = next;
-        if (echo_) write(&c, 1);
-        miCoreSchedulerWakeAll(&read_waiters_);
+    if (c == '\b') {
+        // 只删除尚未提交的输入。
+        if (tail_ != committed_) {
+            tail_ = (tail_ + MI_TTY_INPUT_CAPACITY - 1) % MI_TTY_INPUT_CAPACITY;
+            if (echo_) write(&c, 1);
+        }
+    } else {
+        uint32_t next = (tail_ + 1) % MI_TTY_INPUT_CAPACITY;
+        uint32_t after_next = (next + 1) % MI_TTY_INPUT_CAPACITY;
+        // 为回车保留一个位置。
+        if (next != head_ && (c == '\n' || after_next != head_)) {
+            input_[tail_] = c;
+            tail_ = next;
+            if (echo_) write(&c, 1);
+            if (c == '\n') {
+                committed_ = tail_;
+                miCoreSchedulerWakeAll(&read_waiters_);
+            }
+        }
     }
     asm volatile("pushl %0; popfl" : : "r"(flags) : "memory", "cc");
 }

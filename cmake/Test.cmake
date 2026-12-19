@@ -1,7 +1,4 @@
-add_library(hellominux_objects OBJECT
-    test/hellominux.asm test/hellominux.c
-    code/user/lib/stdio.c code/user/lib/unistd.c code/user/lib/threads.c
-    code/user/lib/malloc.c code/user/lib/environment.c)
+add_library(hellominux_objects OBJECT test/hellominux.asm test/hellominux.c)
 target_link_libraries(hellominux_objects PRIVATE user_options)
 target_compile_options(hellominux_objects PRIVATE $<$<COMPILE_LANGUAGE:C>:-Wall>)
 
@@ -12,9 +9,9 @@ add_custom_command(
     BYPRODUCTS "${MINUX_TEST_ELF}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${MINUX_TEST_BIN_DIR}"
     COMMAND "${MINUX_LD}" -m elf_i386 -T "${CMAKE_SOURCE_DIR}/test/test.ld"
-            -o "${MINUX_TEST_ELF}" $<TARGET_OBJECTS:hellominux_objects>
+            -o "${MINUX_TEST_ELF}" $<TARGET_OBJECTS:hellominux_objects> $<TARGET_FILE:minux_libc>
     COMMAND "${MINUX_OBJCOPY}" -O binary "${MINUX_TEST_ELF}" "${MINUX_TEST_BIN}"
-    DEPENDS hellominux_objects $<TARGET_OBJECTS:hellominux_objects>
+    DEPENDS hellominux_objects $<TARGET_OBJECTS:hellominux_objects> minux_libc
             "${CMAKE_SOURCE_DIR}/test/test.ld"
     COMMAND_EXPAND_LISTS
     VERBATIM)

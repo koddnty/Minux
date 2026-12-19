@@ -6,6 +6,9 @@ extern "C" {
 #include "minFs/fsTree.h"
 }
 #include "kernel/proc/kfork.h"
+extern "C" {
+#include "kernel/proc/path.h"
+}
 #include "tty.h"
 #include "diskFile.h"
 
@@ -174,14 +177,8 @@ extern "C" int kernel_open(const char* path, int flags) {
     ProcessFileTable* table = (ProcessFileTable*)process->file_table;
     int fd = table->available();
     if (fd < 0) return -1;
-    char name[256];
-    uint32_t i = 0;
-    while (i < sizeof(name) - 1 && path[i]) {
-        name[i] = path[i];
-        i++;
-    }
-    if (path[i]) return -1;
-    name[i] = 0;
+    char name[MI_PATH_SIZE];
+    if (miCoreResolvePath(path, name) != 0) return -1;
     File* file = miCoreOpenDiskFile(name, flags);
     return file ? table->install((uint32_t)fd, file) : -1;
 }
@@ -211,19 +208,9 @@ extern "C" void miConsoleScroll(uint32_t count) {
     tty0_storage.page(count > 0x7fffffffU ? 0x7fffffff : (int32_t)count);
 }
 
-// 复制绝对路径并检查长度。
-static int copyFsPath(const char* path, char (&name)[256]) {
-    if (!path || path[0] != '/') return -1;
-    for (uint32_t i = 0; i < sizeof(name); i++) {
-        name[i] = path[i];
-        if (!name[i]) return 0;
-    }
-    return -1;
-}
-
 extern "C" int kernel_mkdir(const char* path) {
     char name[256];
-    if (copyFsPath(path, name) != 0) return -1;
+    if (miCoreResolvePath(path, name) != 0) return -1;
     int slash = -1;
     for (int i = 0; name[i]; i++) if (name[i] == '/') slash = i;
     if (slash < 0 || !name[slash + 1]) return -1;
@@ -241,7 +228,7 @@ static int deleteFsPath(const char* path, uint16_t type) {
     char name[256];
     uint32_t inode_no;
     FsInode inode;
-    if (copyFsPath(path, name) != 0 ||
+    if (miCoreResolvePath(path, name) != 0 ||
         miFsLookupPath(name, &inode_no) != 0 ||
         miFsReadInode(inode_no, &inode) != 0 || inode.type != type ||
         miCoreDiskFileIsOpen(inode_no)) return -1;
