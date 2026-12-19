@@ -51,6 +51,13 @@ void miCoreSchedulerOnTimer(void);
 /* 结束当前进程，成功后不再返回。 */
 void miCoreSchedulerExit(int status);
 
+/* 等待指定子进程，返回退出码，失败返回 -1。 */
+int miCoreWaitPid(pid_t pid);
+/* 请求指定进程在安全点退出。 */
+void miCoreRequestExit(pid_t pid);
+/* 返回用户态前检查退出请求。 */
+void miCoreCheckExitRequest(void);
+
 /* 返回系统启动以来的时钟节拍数。 */
 uint32_t miCoreSchedulerGetTicks(void);
 

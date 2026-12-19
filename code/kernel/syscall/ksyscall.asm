@@ -12,6 +12,8 @@ extern kernel_mkdir
 extern kernel_unlink
 extern kernel_rmdir
 extern miCoreSchedulerExit
+extern miCoreWaitPid
+extern miCoreCheckExitRequest
 extern miCoreSbrk
 extern miCoreFork
 extern miCoreExec
@@ -57,6 +59,7 @@ syscall_bad:
     mov dword [esp + 28], -1
 
 syscall_return:
+    call miCoreCheckExitRequest
     ; 上下文恢复
     popad
     pop gs
@@ -81,7 +84,7 @@ kernel_write_entry:
 ; 系统调用表 ----------------------------------------
 [section .data]
 ; repair: 表项个数, syscall_entry 用它做越界检查(加新调用别忘了改这个数)
-SYSCALL_COUNT equ 13
+SYSCALL_COUNT equ 14
 
 syscall_table:
     dd syscall_exit
@@ -97,6 +100,7 @@ syscall_table:
     dd syscall_mkdir
     dd syscall_unlink
     dd syscall_rmdir
+    dd syscall_waitpid
 
 
 ; fork: 把当前 syscall 现场指针传给内核, 返回值写回保存的 EAX
@@ -183,6 +187,13 @@ syscall_unlink:
 syscall_rmdir:
     push ebx
     call kernel_rmdir
+    add esp, 4
+    mov [esp + 28], eax
+    jmp syscall_return
+
+syscall_waitpid:
+    push ebx
+    call miCoreWaitPid
     add esp, 4
     mov [esp + 28], eax
     jmp syscall_return

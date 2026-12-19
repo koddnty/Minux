@@ -14,7 +14,17 @@ void Tty::blur() {
     if (console_) console_->blurTty(this);
 }
 
+pid_t Tty::setForeground(pid_t pid) {
+    pid_t previous = foreground_pid_;
+    foreground_pid_ = pid;
+    return previous;
+}
+
 void Tty::handleKeyEvent(KeyEvent event) {
+    if (event.pressed && (event.modifiers & KEY_MOD_CTRL) && event.key == 0x2e) {
+        miCoreRequestExit(foreground_pid_);
+        return;
+    }
     if (event.pressed && (event.modifiers & KEY_MOD_SHIFT)) {
         // 翻页逻辑
         if (event.key == 0x149) {

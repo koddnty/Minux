@@ -13,3 +13,6 @@ pid_t exec(const char* pwd);
 
 // 获取当前进程pid
 pid_t get_pid();
+
+/* 等待指定子进程，返回退出码，失败返回 -1。 */
+int waitpid(pid_t pid);

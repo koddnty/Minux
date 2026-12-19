@@ -255,3 +255,11 @@ extern "C" int kernel_unlink(const char* path) {
 extern "C" int kernel_rmdir(const char* path) {
     return deleteFsPath(path, FS_INODE_DIR);
 }
+
+extern "C" pid_t miCoreTtySetForeground(pid_t pid) {
+    return tty0_storage.setForeground(pid);
+}
+
+extern "C" pid_t miCoreTtyGetForeground(void) {
+    return tty0_storage.getForeground();
+}

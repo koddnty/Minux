@@ -2,6 +2,7 @@
 [bits 32]
 extern SelectorKernelData32
 extern miCoreKeyboardInterrupt
+extern miCoreCheckExitRequest
 global keyboard_interrupt_entry
 
 keyboard_interrupt_entry:
@@ -18,6 +19,11 @@ keyboard_interrupt_entry:
     mov gs, ax
     cld
     call miCoreKeyboardInterrupt
+    ; 仅在返回用户态前检查退出请求。
+    test byte [esp + 52], 3
+    jz .restore
+    call miCoreCheckExitRequest
+.restore:
     popad
     pop gs
     pop fs

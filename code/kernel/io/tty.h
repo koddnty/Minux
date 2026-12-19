@@ -13,7 +13,7 @@ class Tty {
 public:
     constexpr Tty() : console_(0), history_(0), first_(0), rows_(0), row_(0),
                       column_(0), view_(0), input_(0), head_(0), tail_(0),
-                      read_waiters_{-1, -1}, echo_(false) {}
+                      read_waiters_{-1, -1}, foreground_pid_(-1), echo_(false) {}
 
     /**
      * @brief 分配 TTY 输出历史并绑定 Console。
@@ -56,6 +56,9 @@ public:
     bool viewCursor(uint16_t* position) const;
 
     /* 终端控制接口 */
+    /* 设置前台进程，返回原 PID。 */
+    pid_t setForeground(pid_t pid);
+    pid_t getForeground() const { return foreground_pid_; }
     /* 设置输入回显。 */
     void setEcho(bool enabled);
     /* 清空输出历史。 */
@@ -78,6 +81,7 @@ private:
     uint32_t head_;
     uint32_t tail_;
     SchedulerWaitQueue read_waiters_;
+    pid_t foreground_pid_;
     bool echo_;
 };
 

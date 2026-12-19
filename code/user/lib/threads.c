@@ -45,3 +45,11 @@ pid_t get_pid(void) {
 
     return ret;
 }
+
+
+int waitpid(pid_t pid) {
+    int result;
+    asm volatile("int $0x80" : "=a"(result)
+        : "a"(13), "b"(pid) : "memory", "cc");
+    return result;
+}

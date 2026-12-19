@@ -60,6 +60,7 @@ static pid_t miCoreCreateProcessRaw(void) {
 
         memset(pcb, 0, sizeof(*pcb));
         pcb->pid = pid;
+        pcb->parent_pid = -1;
         pcb->phys_page_directory = pd_phys;
         pcb->page_directory = pd_virt;
 
@@ -179,6 +180,7 @@ pid_t miCoreFork(uint32_t* parent_frame) {
     }
 
     ProcessControlBlock* child = &process_pcb[child_pid];
+    child->parent_pid = parent->pid;
 
     if (miCoreCloneFileTable(parent->file_table, child->file_table) != 0) {
         miCoreCleanProcess(child_pid);
@@ -360,44 +362,37 @@ static int miCoreReleaseUserAddressSpace(ProcessControlBlock* pcb) {
 }
 
 // 清理进程: 释放用户数据页、用户页表、页表和页目录槽位
-int miCoreCleanProcess(pid_t pid) {
-    if (pid < 0 || pid >= MAX_PROCESS_COUNT || !process_used[pid]) {
-        return -1;
-    }
-
-    // 当前正在用的页目录不能直接释放, 先切走
-    if (pid == curr_process) {
-        return -1;
-    }
+int miCoreReleaseProcessResources(pid_t pid) {
+    if (pid < 0 || pid >= MAX_PROCESS_COUNT || !process_used[pid] ||
+        pid == curr_process) return -1;
 
     ProcessControlBlock* pcb = &process_pcb[pid];
-    addr_type pd_virt = pcb->page_directory;
+    if (!pcb->page_directory) return 0;
+    if (pcb->phys_page_directory == miCoreGetCR3()) return -1;
 
-    if (pd_virt == 0 || pcb->phys_page_directory == miCoreGetCR3()) {
-        return -1;
-    }
-
-    // 释放进程资源前移除就绪或等待队列中的引用。
-    if (miCoreSchedulerForget(pid) != 0) return -1;
-
-    if (miCoreReleaseUserAddressSpace(pcb) != 0) {
-        return -1;
-    }
-
-    if (miCoreDestroyTopPageDirectory(pcb->phys_page_directory) != 0) {
-        return -1;
-    }
+    if (miCoreReleaseUserAddressSpace(pcb) != 0 ||
+        miCoreDestroyTopPageDirectory(pcb->phys_page_directory) != 0) return -1;
 
     miCoreReleaseFileTable(pcb->file_table);
-
-    // 内核栈还给内核堆
     miCoreKernelFreePage((void*)pcb->pmpa.end_of_core_stack);
-
-    memset(pcb, 0, sizeof(*pcb));
-    process_used[pid] = 0;
+    pcb->page_directory = 0;
+    pcb->phys_page_directory = 0;
+    pcb->kernel_esp = 0;
+    pcb->file_table = 0;
     return 0;
 }
 
+int miCoreCleanProcess(pid_t pid) {
+    if (pid < 0 || pid >= MAX_PROCESS_COUNT || !process_used[pid] ||
+        pid == curr_process) return -1;
+
+    if (miCoreSchedulerForget(pid) != 0 ||
+        miCoreReleaseProcessResources(pid) != 0) return -1;
+
+    memset(&process_pcb[pid], 0, sizeof(process_pcb[pid]));
+    process_used[pid] = 0;
+    return 0;
+}
 
 // 当前进程 PCB, 缺页处理用它判断故障地址属于哪个用户段
 ProcessControlBlock* miCoreCurrentProcess(void) {

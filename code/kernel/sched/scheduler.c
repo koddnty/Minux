@@ -5,6 +5,9 @@
 
 #define SCHEDULER_IDLE_PID (-1)
 
+extern pid_t miCoreTtySetForeground(pid_t pid);
+extern pid_t miCoreTtyGetForeground(void);
+
 typedef enum SchedulerTaskState {
     TASK_UNUSED = 0,
     TASK_READY,
@@ -17,6 +20,7 @@ static pid_t ready_queue[MAX_PROCESS_COUNT];                // 就绪任务队�
 static SchedulerTaskState task_states[MAX_PROCESS_COUNT];
 static pid_t wait_next[MAX_PROCESS_COUNT];                          // 等待链表
 static SchedulerWaitQueue* wait_owner[MAX_PROCESS_COUNT];           // 记录阻塞线程所属阻塞队列
+static SchedulerWaitQueue child_waiters[MAX_PROCESS_COUNT];
 static uint32_t ready_head;
 static uint32_t ready_tail;
 static uint32_t ready_count;
@@ -120,6 +124,7 @@ void miCoreSchedulerInitialize(void) {
         task_states[pid] = TASK_UNUSED;
         wait_next[pid] = -1;
         wait_owner[pid] = 0;
+        miCoreWaitQueueInitialize(&child_waiters[pid]);
     }
 
     ready_head = 0;
@@ -140,7 +145,8 @@ int miCoreSchedulerBlock(SchedulerWaitQueue* queue) {
     uint32_t flags = miCoreSchedulerLock();
     pid_t current = miCoreGetPid();
     if (!queue || !scheduler_started || current < 0 ||
-        task_states[current] != TASK_RUNNING) {
+        task_states[current] != TASK_RUNNING ||
+        miCoreCurrentProcess()->exit_requested) {
         miCoreSchedulerUnlock(flags);
         return -1;
     }
@@ -259,20 +265,79 @@ int miCoreSchedulerStart(void) {
 void miCoreSchedulerExit(int status) {
     uint32_t flags = miCoreSchedulerLock();
     pid_t current = miCoreGetPid();
-    (void)status;
 
     if (!scheduler_started || current < 0 || task_states[current] != TASK_RUNNING) {
         miCoreSchedulerUnlock(flags);
         return;
     }
 
-    // 切换后由时钟中断回收当前进程。
+    ProcessControlBlock* process = miCoreCurrentProcess();
+    process->exit_status = status;
+    // 父进程退出后，子进程由内核回收。
+    for (pid_t pid = 0; pid < MAX_PROCESS_COUNT; pid++) {
+        ProcessControlBlock* child = miCoreGetProcess(pid);
+        if (child && child->parent_pid == current) child->parent_pid = -1;
+    }
+    miCoreSchedulerWakeAll(&child_waiters[current]);
+
+    // 切换后由时钟中断释放运行资源。
     task_states[current] = TASK_ZOMBIE;
     pid_t next = miCoreReadyQueuePop();
     if (next < 0) next = SCHEDULER_IDLE_PID;
     else task_states[next] = TASK_RUNNING;
     miCoreSwitchToNextTask(next);
     for (;;) asm volatile("cli; hlt");
+}
+
+int miCoreWaitPid(pid_t pid) {
+    uint32_t flags = miCoreSchedulerLock();
+    ProcessControlBlock* current = miCoreCurrentProcess();
+    ProcessControlBlock* child = miCoreGetProcess(pid);
+    if (!current || !child || child->parent_pid != current->pid) {
+        miCoreSchedulerUnlock(flags);
+        return -1;
+    }
+
+    // 前台父进程等待时，将终端交给子进程。
+    pid_t previous = miCoreTtyGetForeground();
+    int foreground = previous < 0 || previous == current->pid;
+    if (foreground) miCoreTtySetForeground(pid);
+
+    // 退出状态检查和加入等待队列使用同一临界区。
+    while (task_states[pid] != TASK_ZOMBIE) {
+        if (miCoreSchedulerBlock(&child_waiters[pid]) != 0) {
+            if (foreground && miCoreTtyGetForeground() == pid)
+                miCoreTtySetForeground(previous);
+            miCoreSchedulerUnlock(flags);
+            return -1;
+        }
+    }
+    if (foreground && miCoreTtyGetForeground() == pid)
+        miCoreTtySetForeground(previous);
+    int status = child->exit_status;
+    if (miCoreCleanProcess(pid) != 0) status = -1;
+    miCoreSchedulerUnlock(flags);
+    return status;
+}
+
+void miCoreRequestExit(pid_t pid) {
+    uint32_t flags = miCoreSchedulerLock();
+    ProcessControlBlock* process = miCoreGetProcess(pid);
+    if (process && task_states[pid] != TASK_ZOMBIE &&
+        task_states[pid] != TASK_UNUSED) {
+        process->exit_requested = 1;
+        // 移除等待关系，恢复后让系统调用完成收尾。
+        if (task_states[pid] == TASK_BLOCKED) {
+            miCoreSchedulerForget(pid);
+            miCoreReadyQueuePush(pid);
+        }
+    }
+    miCoreSchedulerUnlock(flags);
+}
+
+void miCoreCheckExitRequest(void) {
+    ProcessControlBlock* process = miCoreCurrentProcess();
+    if (process && process->exit_requested) miCoreSchedulerExit(130);
 }
 
 void miCoreSchedulerOnTimer(void) {
@@ -286,8 +351,11 @@ void miCoreSchedulerOnTimer(void) {
 
     // 已切离退出进程的栈和页目录后才释放资源。
     for (pid_t pid = 0; pid < MAX_PROCESS_COUNT; pid++) {
-        if (task_states[pid] == TASK_ZOMBIE && miCoreCleanProcess(pid) == 0)
-            task_states[pid] = TASK_UNUSED;
+        if (task_states[pid] != TASK_ZOMBIE || pid == miCoreGetPid()) continue;
+        ProcessControlBlock* process = miCoreGetProcess(pid);
+        if (!process || miCoreReleaseProcessResources(pid) != 0) continue;
+        if (process->parent_pid < 0 || !miCoreGetProcess(process->parent_pid))
+            miCoreCleanProcess(pid);
     }
 
     current_pid = miCoreGetPid();

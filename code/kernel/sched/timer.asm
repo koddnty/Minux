@@ -3,6 +3,7 @@
 
 extern SelectorKernelData32
 extern miCoreTimerInterrupt
+extern miCoreCheckExitRequest
 
 global timer_interrupt_entry
 
@@ -22,6 +23,11 @@ timer_interrupt_entry:
     mov gs, ax
 
     call miCoreTimerInterrupt
+    ; 仅在返回用户态前检查退出请求。
+    test byte [esp + 52], 3
+    jz .restore
+    call miCoreCheckExitRequest
+.restore:
 
     ; 如果发生了切换，下面的栈已经是下一个任务的中断现场。
     popad

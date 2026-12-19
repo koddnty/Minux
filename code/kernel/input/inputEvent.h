@@ -8,6 +8,7 @@ extern "C" {
 
 #define KEY_MOD_SHIFT 0x01
 #define KEY_MOD_CAPS_LOCK 0x02
+#define KEY_MOD_CTRL 0x04
 
 /* key 使用扫描码集 1 的键编号，扩展键带 0x100 标记。 */
 typedef struct KeyEvent {

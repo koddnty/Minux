@@ -39,6 +39,9 @@ typedef struct ProcessMemoryPartition {
 
 typedef struct ProcessControlBlock {
     pid_t pid;          // 进程pid
+    pid_t parent_pid;    // 父进程 PID，-1 表示无父进程
+    int exit_status;     // 退出码
+    int exit_requested;  // 前台中断退出请求
     ProcessMemoryPartition pmpa;      // 进程内存分区
     phys_addr_type phys_page_directory;           // 顶级页表指针（物理地址）
     addr_type page_directory;           // 顶级页表指针（虚拟地址）
@@ -61,6 +64,8 @@ extern void mi_core_switch_process_to(
 pid_t miCoreCreateProcess();
 // 切换进程到 pid进程，不存在则返回-1
 int miCoreSwitchProcess(pid_t pid);
+/* 释放已切离进程的运行资源，保留退出记录。 */
+int miCoreReleaseProcessResources(pid_t pid);
 // 清理进程数据（页表等）
 int miCoreCleanProcess(pid_t pid);
 

@@ -3,11 +3,16 @@
 static uint8_t extended;
 static uint8_t pause_bytes;
 static uint8_t shift_mask;
+static uint8_t ctrl_mask;
 static uint8_t caps_lock;
 static uint8_t caps_pressed;
 
 static uint8_t miCoreKeyboardModifiers(uint16_t key, uint8_t pressed) {
-    if (key == 0x2a || key == 0x36) {
+    if (key == 0x1d || key == 0x11d) {
+        uint8_t bit = key == 0x1d ? 1 : 2;
+        if (pressed) ctrl_mask |= bit;
+        else ctrl_mask &= (uint8_t)~bit;
+    } else if (key == 0x2a || key == 0x36) {
         uint8_t bit = key == 0x2a ? 1 : 2;
         if (pressed) shift_mask |= bit;
         else shift_mask &= (uint8_t)~bit;
@@ -17,7 +22,7 @@ static uint8_t miCoreKeyboardModifiers(uint16_t key, uint8_t pressed) {
     }
 
     return (shift_mask ? KEY_MOD_SHIFT : 0) |
-           (caps_lock ? KEY_MOD_CAPS_LOCK : 0);
+           (caps_lock ? KEY_MOD_CAPS_LOCK : 0) | (ctrl_mask ? KEY_MOD_CTRL : 0);
 }
 
 void miCoreKeyboardInterrupt(void) {
