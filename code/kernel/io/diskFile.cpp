@@ -3,7 +3,7 @@
 #include "abi/fcntl.h"
 
 extern "C" {
-#include "kernel/memory/kalloc.h"
+#include "kernel/memory/kheap.h"
 #include "minFs/fsTree.h"
 }
 
@@ -55,7 +55,7 @@ int DiskFile::seek(int offset, int whence) {
 }
 
 int DiskFile::close() {
-    miCoreKernelFreePage(this);
+    kfree(this);
     return 0;
 }
 
@@ -73,10 +73,10 @@ File* miCoreOpenDiskFile(const char* path, int flags) {
     if (miFsReadInode(inode_no, &inode) != 0 ||
         inode.magic != FS_INODE_MAGIC || inode.type != FS_INODE_FILE) return 0;
 
-    void* storage = miCoreKernelAllocPage(sizeof(DiskFile));
+    void* storage = kmalloc(sizeof(DiskFile));
     if (!storage) return 0;
     if ((flags & O_TRUNC) && miFsTruncateFile(inode_no) != 0) {
-        miCoreKernelFreePage(storage);
+        kfree(storage);
         return 0;
     }
     return new (storage) DiskFile(inode_no, flags);

@@ -1,4 +1,5 @@
 #include "kmemory.h"
+#include "kmemory_internal.h"
 
 #include "kernel/proc/kfork.h"
 
@@ -356,6 +357,17 @@ void miCorePageMap(const uint32_t directory, uint32_t const virtual_addr, uint32
 }
 
 
+phys_addr_type miCorePageGetPhysical(uint32_t directory, addr_type virtual_addr) {
+    uint32_t* page_directory;
+    int row = miCorePageDirectoryRow(directory, &page_directory);
+    uint32_t pde = virtual_addr >> 22;
+    if (row < 0 || !(page_directory[pde] & PAGE_PRESENT)) return 0;
+    uint32_t* table = (uint32_t*)(PAGE_TABLE_WINDOW_BEGIN +
+        mi_core_table_slot[row][pde] * PAGE_SIZE);
+    uint32_t entry = table[(virtual_addr >> 12) & 0x3ff];
+    return (entry & PAGE_PRESENT) ? entry & 0xfffff000u : 0;
+}
+
 // 删除虚拟地址到物理地址的映射
 void miCorePageMapErase(uint32_t directory, uint32_t virtual_addr) {
     // 专区那段地址不参与普通映射删除
@@ -400,8 +412,19 @@ static void setMapToTarget(size_t idx, int target) {
     }
 }
 
-// 前4MB已经被分配过, 初始化
+static uint32_t miCoreMemoryLock(void) {
+    uint32_t flags;
+    asm volatile("pushfl; popl %0; cli" : "=r"(flags) : : "memory");
+    return flags;
+}
+
+static void miCoreMemoryUnlock(uint32_t flags) {
+    asm volatile("pushl %0; popfl" : : "r"(flags) : "memory", "cc");
+}
+
+// 保留前 4MB，初始化物理页位图。
 int miCoreMemoryInit() {
+    memset(mi_core_memory_bit_map, 0, sizeof(mi_core_memory_bit_map));
     int length = MI_CORE_INIT_MEMORY_SIZE;
     for (int i = 0; i < length; i++) {
         setMapToTarget(i, 1);
@@ -414,6 +437,7 @@ int miCoreMemoryInit() {
 // 分配物理内存页, 0失败， 其他为地址
 uint32_t miCoreMemoryAllocPage() {
     size_t total = MI_CORE_MEMORY_TOTAL_SIZE * 32;
+    uint32_t flags = miCoreMemoryLock();
 
     for (size_t idx = mi_core_memory_min_begin_alloc; idx < total; idx++) {
         uint32_t mask = 1u << (idx % 32);
@@ -423,10 +447,13 @@ uint32_t miCoreMemoryAllocPage() {
 
             mi_core_memory_min_begin_alloc = idx + 1;
 
-            return idx * MI_CORE_PAGE_SIZE;
+            uint32_t addr = idx * MI_CORE_PAGE_SIZE;
+            miCoreMemoryUnlock(flags);
+            return addr;
         }
     }
 
+    miCoreMemoryUnlock(flags);
     return 0;
 }
 
@@ -448,9 +475,11 @@ int miCoreMemoryFreePage(uint32_t addr) {
         return -1;
     }
 
-    // 检查addr合法性
+    // 检查并清除占用位，避免重复释放。
+    uint32_t flags = miCoreMemoryLock();
     uint32_t mask = 1u << (idx % 32);
     if ((mi_core_memory_bit_map[idx / 32] & mask) == 0) {
+        miCoreMemoryUnlock(flags);
         return -1;
     }
 
@@ -459,6 +488,7 @@ int miCoreMemoryFreePage(uint32_t addr) {
         mi_core_memory_min_begin_alloc = idx;
     }
 
+    miCoreMemoryUnlock(flags);
     return 0;
 }
 
